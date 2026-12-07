@@ -15,6 +15,7 @@ from src.objects.menu import Menu
 from src.objects.round_table import RoundTable
 from src.scenes import Scene
 from src.texture import Texture
+from src.objects.barista import Barista
 
 ROOM_SIZE = 6.0
 WALL_HEIGHT = 2.4
@@ -136,6 +137,9 @@ class CoffeeShopScene(Scene):
             Cup(transform=Transform.at(-0.35, counter.height, 0.05, ry=40)),
         ]
         self.objects.append(counter)
+        player = Barista()
+        player.selectable = False
+        self.objects.append(player)
         self.objects.append(FloorLamp(transform=Transform.at(-2.6, 0, 2.4)))
         self.objects.append(Menu(transform=Transform.at(-1.2, 0, -half + 0.04 / 2)))
 

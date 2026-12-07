@@ -37,6 +37,8 @@ from src.scenes import Scene
 from src.scenes.coffee_shop import CoffeeShopScene
 from src.sidebar import Sidebar
 from src.window import Window
+from src.objects.barista import Barista
+from src import collision
 
 AnyCamera = Union[IsometricCamera, PerspectiveCamera]
 
@@ -55,7 +57,8 @@ class State:
         self.scene: Scene
         self.config = config
         self.isometric_camera = IsometricCamera()
-        self.perspective_camera = PerspectiveCamera()
+        self.perspective_camera = PerspectiveCamera(position=(-1.6, 1.6, -2.62), yaw=90, pitch=-10)
+        self.player: Optional[Barista] = None
         self.camera: AnyCamera = self.isometric_camera  # começa na isométrica
         self.cursor = Cursor()
         self.world_grid = Block(
@@ -77,6 +80,7 @@ class State:
         self.grab_anchor = (glm.vec2(), glm.vec2())
         self.hover_box = self._highlight_box(HOVER_COLOR)
         self.select_box = self._highlight_box(SELECTED_COLOR)
+        self.walk_limits = None
 
     @staticmethod
     def _highlight_box(color: Color) -> Block:
@@ -273,6 +277,20 @@ class State:
                 CURSOR_HOVER_COLOR if self.hovered else CURSOR_COLOR
             )
 
+        # corpo do jogador: acompanha a câmera em perspectiva, nos dois modos
+        player = self.player
+        if player is None:
+            return
+        cam = self.perspective_camera
+        yaw = glm.radians(cam.yaw)
+        player.transform.position = glm.vec3(
+            cam.position.x - glm.cos(yaw) * 0.16,
+            0.0,
+            cam.position.z - glm.sin(yaw) * 0.16,
+        )
+        player.transform.rotation = glm.dvec3(0.0, 90.0 - cam.yaw, 0.0)
+        player.first_person = isinstance(self.camera, PerspectiveCamera)
+
     @singledispatchmethod
     def handle_event(
         self,
@@ -395,8 +413,16 @@ class State:
 
     @handle_event.register
     def _(self, event: MoveCamera) -> None:
-        # as duas câmeras andam com WASD, cada uma do seu jeito
-        self.camera.move(event.forward, event.strafe, event.dt)
+        camera = self.camera
+        if not isinstance(camera, PerspectiveCamera):
+            camera.move(event.forward, event.strafe, event.dt)
+            return
+        old = (camera.position.x, camera.position.z)
+        camera.move(event.forward, event.strafe, event.dt)
+        new = (camera.position.x, camera.position.z)
+        others = [o for o in self.scene.objects if o is not self.player]
+        x, z = collision.resolve(old, new, collision.obstacles(others), self.walk_limits)
+        camera.position = glm.vec3(x, camera.position.y, z)
 
     @handle_event.register
     def _(self, event: RotateCamera) -> None:
@@ -417,5 +443,7 @@ class State:
 
     def start(self) -> None:
         self.scene = CoffeeShopScene()
+        self.player = next((o for o in self.scene.objects if isinstance(o, Barista)), None)
+        self.walk_limits = collision.floor_limits(self.scene.objects)
         self.isometric_camera.set_zoom(self.scene.iso_zoom)
         print(f"{len(self.scene.objects)} objetos na aplicação")
