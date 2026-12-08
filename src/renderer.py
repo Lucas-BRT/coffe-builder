@@ -116,6 +116,7 @@ class Renderer:
             / max(self.state.window.framebuffer_height, 1)
         )
         self.grid_visible = self.state.mode is GameMode.BUILD
+        glClearColor(*self.state.scene.sky_color.to_gpu())
         glClear(GL_DEPTH_BUFFER_BIT)
         glClear(GL_COLOR_BUFFER_BIT)
         glUseProgram(self.shader)

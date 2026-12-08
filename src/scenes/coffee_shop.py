@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from math import cos, pi, sin
 from typing import List, Optional
 
 from pyglm import glm
@@ -16,7 +17,7 @@ from src.objects.floor_lamp import FloorLamp
 from src.objects.L_counter import LCounter
 from src.objects.menu import Menu
 from src.objects.round_table import RoundTable
-from src.scenes import Scene
+from src.scenes import Scene, mix
 from src.texture import Texture
 
 ROOM_SIZE = 6.0
@@ -31,11 +32,14 @@ CEILING_COLOR = Color(0.95, 0.92, 0.86, 1)
 LIGHT_COLOR = Color(1.0, 0.86, 0.62, 1)
 
 # astro que ilumina a sala de longe: sol de dia, lua (mais fraca e azulada) de noite
-SUN_POSITION = (40.0, 50.0, 40.0)
 SUN_INTENSITY = 0.35
 MOON_COLOR = Color(0.5, 0.62, 1.0, 1)
-MOON_POSITION = (-40.0, 45.0, -30.0)
 MOON_INTENSITY = 0.12
+DAY_SKY_COLOR = Color(1, 1, 1, 1)
+NIGHT_SKY_COLOR = Color(0.03, 0.04, 0.1, 1)
+
+DAY_SECONDS = 240.0  # duração de um dia inteiro
+NOON = 0.5  # time_of_day: 0 = meia-noite, 0.25 = nascer do sol, 0.75 = pôr do sol
 
 COUNTER_BODY_COLOR = Color(0.78, 0.2, 0.18, 1)  # vermelho tijolo
 COUNTER_TOP_COLOR = Color(0.97, 0.95, 0.9, 1)  # mármore claro
@@ -91,13 +95,10 @@ class CoffeeShopScene(Scene):
             width=0.35,
             height=0.35,
             depth=0.35,
-            transform=Transform.at(*SUN_POSITION),
             color=LIGHT_COLOR,
             emissive=True,
         )
         self.objects.append(self.light)
-        self.sky_intensity = SUN_INTENSITY
-        self.night = False
 
         self.floor = Block(
             width=ROOM_SIZE,
@@ -162,6 +163,11 @@ class CoffeeShopScene(Scene):
         self.objects.append(Armchair(transform=Transform.at(0.7, 0, 1.9, ry=90)))
         self.objects.append(Armchair(transform=Transform.at(2.3, 0, 1.9, ry=-90)))
 
+        # começa ao meio-dia; a virada forçada já deixa as luminárias apagadas
+        self.time_of_day = NOON
+        self._night_applied = not self.is_night
+        self._apply_time()
+
     def update_visibility(self, direction: Optional[glm.vec3]) -> None:
         """
         Esconde o teto e as paredes que ficam entre a câmera e a sala (normal
@@ -182,9 +188,40 @@ class CoffeeShopScene(Scene):
             if id(nearest) in self.hidden:
                 self.hidden.add(id(obj))
 
+    @property
+    def is_night(self) -> bool:
+        return not 0.25 <= self.time_of_day < 0.75
+
+    def update(self, dt: float) -> None:
+        self.time_of_day = (self.time_of_day + dt / DAY_SECONDS) % 1.0
+        self._apply_time()
+
     def toggle_night(self) -> None:
-        """Troca o sol pela lua e vice-versa"""
-        self.night = not self.night
-        self.light.color = MOON_COLOR if self.night else LIGHT_COLOR
-        self.light.move_to(*(MOON_POSITION if self.night else SUN_POSITION))
-        self.sky_intensity = MOON_INTENSITY if self.night else SUN_INTENSITY
+        """Pula para a meia-noite (de dia) ou para o meio-dia (de noite)"""
+        self.time_of_day = NOON if self.is_night else 0.0
+        self._apply_time()
+
+    def _apply_time(self) -> None:
+        angle = 2 * pi * (self.time_of_day - 0.25)
+        height = sin(angle)
+        # o astro faz o mesmo arco de dia e de noite; a lua só tem outra cor e força
+        pull = 25 - cos(angle) * 30
+        self.light.move_to(pull, max(abs(height) * 50, 15), pull)
+        t = min(max((height + 0.2) / 0.4, 0.0), 1.0)
+        day = t * t * (3 - 2 * t)
+        self.light.color = mix(MOON_COLOR, LIGHT_COLOR, day)
+        self.sky_intensity = MOON_INTENSITY + (SUN_INTENSITY - MOON_INTENSITY) * day
+        self.sky_color = mix(NIGHT_SKY_COLOR, DAY_SKY_COLOR, day)
+        if self.is_night != self._night_applied:
+            # luminárias só mudam na virada, o toggle manual vale entre elas
+            self._night_applied = self.is_night
+            for lamp in self._lamps(self.objects):
+                if lamp.on != self.is_night:
+                    lamp.toggle()
+
+    @classmethod
+    def _lamps(cls, entities: List[Entity]):
+        for entity in entities:
+            if getattr(entity, "emits_light", False):
+                yield entity
+            yield from cls._lamps(getattr(entity, "parts", []))

@@ -398,6 +398,8 @@ class State:
 
     def update(self, dt: float = 0.0) -> None:
         self.isometric_camera.update_rotation(dt)
+        if self.mode is not GameMode.BUILD:
+            self.scene.update(dt)
         update_visibility = getattr(self.scene, "update_visibility", None)
         if update_visibility is not None:
             direction = None

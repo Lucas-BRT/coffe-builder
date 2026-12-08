@@ -3,11 +3,17 @@ from typing import List, Set, Tuple
 
 from pyglm import glm
 
-from src.objects import Color, Entity
+from src.objects import COLORS, Color, Entity
 
 
 def scaled(color: Color, intensity: float) -> Color:
     return Color(color.r * intensity, color.g * intensity, color.b * intensity, color.a)
+
+
+def mix(a: Color, b: Color, t: float) -> Color:
+    """Interpola de a (t=0) até b (t=1)"""
+    return Color(*(x + (y - x) * t for x, y in zip(a.to_gpu(), b.to_gpu())))
+
 
 # precisa bater com MAX_LIGHTS em shaders/main.frag
 MAX_LIGHTS = 8
@@ -20,6 +26,7 @@ class Scene:
     # força do astro (sol/lua); como ele não perde força com a distância, é bem menor
     # que a de uma lâmpada próxima
     sky_intensity: float = 0.35
+    sky_color: Color = field(default_factory=lambda: COLORS["WHITE"])
     # id() dos objetos escondidos (paredes e teto na câmera isométrica)
     hidden: Set[int] = field(default_factory=set)
 
@@ -48,6 +55,9 @@ class Scene:
         for obj in self.objects:
             visit(obj, None)
         return sources[:MAX_LIGHTS]
+
+    def update(self, dt: float) -> None:
+        pass
 
     def render(self, renderer) -> None:
         for obj in self.objects:
