@@ -5,10 +5,9 @@ import numpy as np
 from OpenGL.GL import *
 from pyglm import glm
 
-from src.cameras import CameraType
 from src.objects import COLORS
 from src.sidebar import Sidebar
-from src.state import State
+from src.state import GameMode, State
 
 SHADERS_DIR = Path(__file__).resolve().parent.parent / "shaders"
 
@@ -116,7 +115,7 @@ class Renderer:
             self.state.window.framebuffer_width
             / max(self.state.window.framebuffer_height, 1)
         )
-        self.grid_visible = self.state.camera_mode is CameraType.Isometric
+        self.grid_visible = self.state.mode is GameMode.BUILD
         glClear(GL_DEPTH_BUFFER_BIT)
         glClear(GL_COLOR_BUFFER_BIT)
         glUseProgram(self.shader)
@@ -162,7 +161,7 @@ class Renderer:
         # Renderiza a cena que está carregada atualmente no estado
         # usando o renderizador atual
         self.state.scene.render(self)
-        if self.state.camera_mode is CameraType.Isometric:
+        if self.state.mode is GameMode.BUILD:
             for box in self.state.highlights():
                 box.render(self)
             self.state.cursor.render(self)
@@ -170,7 +169,13 @@ class Renderer:
                 self.state.window.width,
                 self.state.window.height,
                 self.render_mode.value,
+                self,
             )
+        self.sidebar.render_hud(
+            self.state.window.width,
+            self.state.window.height,
+            self.state.hud_lines(),
+        )
 
         glBindVertexArray(0)
 

@@ -62,7 +62,7 @@ class MoveSelectedObject(Event):
 
 
 @dataclass
-class ChangeCameraRequest(Event):
+class ChangeModeRequest(Event):
     pass
 
 

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from enum import Enum
 from functools import singledispatchmethod
 from math import floor
 from typing import List, Optional, Union
@@ -13,7 +14,7 @@ from src.cameras.isometric import IsometricCamera, IsometricRotationDirection
 from src.cameras.perspective import PerspectiveCamera
 from src.config import Config
 from src.events import (
-    ChangeCameraRequest,
+    ChangeModeRequest,
     CloseApplication,
     Event,
     MoveCamera,
@@ -40,6 +41,18 @@ from src.window import Window
 
 AnyCamera = Union[IsometricCamera, PerspectiveCamera]
 
+
+class GameMode(Enum):
+    # o valor é o nome mostrado no HUD
+    BUILD = "CONSTRUCAO"
+    SIMULATION = "SIMULACAO"
+    VIEW = "VISUALIZACAO"
+
+    def next(self) -> GameMode:
+        modes = list(GameMode)
+        return modes[(modes.index(self) + 1) % len(modes)]
+
+
 CURSOR_COLOR = Color(0, 0.5, 0, 0.5)
 CURSOR_HOVER_COLOR = Color(1, 0.8, 0, 0.6)
 HOVER_COLOR = Color(1, 0.85, 0.1, 0.3)
@@ -64,6 +77,9 @@ class State:
             grid_enabled=True,
             self_shadow_enabled=False,
         )
+        self.mode = GameMode.BUILD
+        self.message = ""
+        self.message_until = 0.0
         self.selected = 0
         # objeto sob o mouse, objeto escolhido e objeto sendo arrastado
         self.hovered: Optional[Entity] = None
@@ -82,16 +98,19 @@ class State:
     def _highlight_box(color: Color) -> Block:
         return Block(color=color, emissive=True, self_shadow_enabled=False)
 
+    def show_message(self, text: str, seconds: float = 4.0) -> None:
+        self.message = text
+        self.message_until = glfw.get_time() + seconds
+
+    def hud_lines(self) -> List[str]:
+        lines = [self.mode.value]
+        if self.message and glfw.get_time() < self.message_until:
+            lines.append(self.message)
+        return lines
+
     @property
     def camera_mode(self) -> CameraType:
         return self.camera.type
-
-    def camera_for(self, camera_type: CameraType) -> AnyCamera:
-        if camera_type is CameraType.Isometric:
-            return self.isometric_camera
-        if camera_type is CameraType.Perspective:
-            return self.perspective_camera
-        raise ValueError(f"camera sem instância no State: {camera_type}")
 
     def selected_object(self) -> Optional[Entity]:
         objects = self.scene.objects
@@ -254,7 +273,7 @@ class State:
 
     def update(self, dt: float = 0.0) -> None:
         self.isometric_camera.update_rotation(dt)
-        if self.camera_mode is CameraType.Isometric:
+        if self.mode is GameMode.BUILD:
             x, y = glfw.get_cursor_pos(self.window.inner)
             self.update_cursor(x, y)
             self.fine = any(
@@ -287,12 +306,16 @@ class State:
 
     @handle_event.register
     def _(self, event: SpawObject) -> None:
+        if self.mode is not GameMode.BUILD:
+            return
         self.scene.objects.append(event.object)
         self.selected_entity = event.object
         print(f"spawed object {event.object}")
 
     @handle_event.register
     def _(self, event: RemoveSelectedObject) -> None:
+        if self.mode is not GameMode.BUILD:
+            return
         obj = self.selected_entity
         located = self._locate(obj) if obj is not None else None
         if located is None:
@@ -304,6 +327,8 @@ class State:
 
     @handle_event.register
     def _(self, event: GrabObject) -> None:
+        if self.mode is not GameMode.BUILD:
+            return
         obj = self.selected_entity = self.hovered
         self.grabbed = None
         located = self._locate(obj) if obj is not None else None
@@ -364,6 +389,8 @@ class State:
 
     @handle_event.register
     def _(self, event: RotateSelectedObject) -> None:
+        if self.mode is not GameMode.BUILD:
+            return
         obj = self.selected_entity
         if obj is not None:
             rotation = obj.transform.rotation
@@ -371,26 +398,28 @@ class State:
 
     @handle_event.register
     def _(self, event: SelectNextObject) -> None:
+        if self.mode is not GameMode.BUILD:
+            return
         if self.scene.objects:
             self.selected = (self.selected + 1) % len(self.scene.objects)
 
     @handle_event.register
     def _(self, event: MoveSelectedObject) -> None:
+        if self.mode is not GameMode.BUILD:
+            return
         obj = self.selected_object()
         if obj is not None:
             obj.move_by(event.dx, event.dy, event.dz)
 
     @handle_event.register
-    def _(self, event: ChangeCameraRequest) -> None:
-
-        # rotaciona para o próximo tipo de camera disponível
-        self.camera = self.camera_for(self.camera_mode.next())
-        print(f"change camera type to: {self.camera.type}")
-        cursor_type = (
-            glfw.CURSOR_DISABLED
-            if isinstance(self.camera, PerspectiveCamera)
-            else glfw.CURSOR_NORMAL
-        )
+    def _(self, event: ChangeModeRequest) -> None:
+        self.mode = self.mode.next()
+        print(f"change mode to: {self.mode}")
+        # sai da edição: solta o que estava no arrasto e limpa a seleção
+        self.grabbed = self.hovered = self.selected_entity = self.drop_surface = None
+        simulating = self.mode is GameMode.SIMULATION
+        self.camera = self.perspective_camera if simulating else self.isometric_camera
+        cursor_type = glfw.CURSOR_DISABLED if simulating else glfw.CURSOR_NORMAL
         glfw.set_input_mode(self.window.inner, glfw.CURSOR, cursor_type)
 
     @handle_event.register

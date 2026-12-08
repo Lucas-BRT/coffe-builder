@@ -5,7 +5,7 @@ import glfw
 from src.cameras import CameraType
 from src.cameras.isometric import IsometricRotationDirection
 from src.events import (
-    ChangeCameraRequest,
+    ChangeModeRequest,
     CloseApplication,
     MoveCamera,
     MoveSelectedObject,
@@ -24,7 +24,7 @@ from src.events import (
 from src.objects.components import Block
 from src.objects.components.shapes2d.square import Square
 from src.renderer import Renderer
-from src.state import State
+from src.state import GameMode, State
 
 
 class Controls:
@@ -51,7 +51,8 @@ class Controls:
             if key == glfw.KEY_ESCAPE:
                 self.state.handle_event(CloseApplication())
             if key == glfw.KEY_C:
-                self.state.handle_event(ChangeCameraRequest())
+                self.state.handle_event(ChangeModeRequest())
+                self.renderer.sidebar.dragging = None
                 self.last_x = self.last_y = None
             if key == glfw.KEY_TAB:
                 self.state.handle_event(SelectNextObject())
@@ -79,7 +80,10 @@ class Controls:
 
         def scroll_callback(window, xoffset, yoffset):
             sidebar = self.renderer.sidebar
-            if glfw.get_cursor_pos(window)[0] < sidebar.width:
+            if (
+                self.state.mode is GameMode.BUILD
+                and glfw.get_cursor_pos(window)[0] < sidebar.width
+            ):
                 sidebar.scroll_by(-yoffset * 40, self.state.window.height)
                 return
 
@@ -109,7 +113,7 @@ class Controls:
                 dy = self.last_y - ypos  # invertido: y da tela cresce pra baixo
                 self.last_x, self.last_y = xpos, ypos
                 self.state.handle_event(RotateCamera(dx=dx, dy=dy))
-            if self.state.camera_mode == CameraType.Isometric:
+            if self.state.mode is GameMode.BUILD:
                 self.state.update_cursor(xpos, ypos)
 
         def mouse_button_callback(window, button: int, action: int, mods: int) -> None:
@@ -120,7 +124,7 @@ class Controls:
             if action == glfw.RELEASE and sidebar.dragging is not None:
                 item, sidebar.dragging = sidebar.dragging, None
                 if (
-                    self.state.camera_mode is CameraType.Isometric
+                    self.state.mode is GameMode.BUILD
                     and sidebar.width <= xpos < self.state.window.width
                     and 0 <= ypos < self.state.window.height
                 ):
@@ -132,7 +136,9 @@ class Controls:
                     self.state.handle_event(SpawObject(object=obj))
             elif action == glfw.RELEASE:
                 self.state.handle_event(ReleaseObject())
-            elif action == glfw.PRESS and self.state.camera_mode is CameraType.Isometric:
+            elif action == glfw.PRESS and self.state.mode is GameMode.BUILD:
+                if sidebar.select_tab(xpos, ypos):
+                    return
                 sidebar.dragging = sidebar.item_at(xpos, ypos)
                 if sidebar.dragging is None and xpos >= sidebar.width:
                     self.state.handle_event(GrabObject())
