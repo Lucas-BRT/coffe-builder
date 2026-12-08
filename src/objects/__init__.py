@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from functools import reduce
 from typing import Dict, List, Optional, Tuple, cast
 
 import ctypes
@@ -99,16 +100,15 @@ class Transform:
 
     def matrix(self) -> glm.mat4x4:
         matrix = glm.translate(self.position)
-        matrix = glm.rotate(
-            matrix, glm.radians(self.rotation.z), glm.vec3(0.0, 0.0, 1.0)
-        )
-        matrix = glm.rotate(
-            matrix, glm.radians(self.rotation.y), glm.vec3(0.0, 1.0, 0.0)
-        )
-        matrix = glm.rotate(
-            matrix, glm.radians(self.rotation.x), glm.vec3(1.0, 0.0, 0.0)
-        )
-        matrix = glm.scale(matrix, self.scale)
+        # a maioria das peças não gira: pular os ângulos zerados poupa muito tempo por frame
+        if self.rotation.z:
+            matrix = glm.rotate(matrix, glm.radians(self.rotation.z), glm.vec3(0.0, 0.0, 1.0))
+        if self.rotation.y:
+            matrix = glm.rotate(matrix, glm.radians(self.rotation.y), glm.vec3(0.0, 1.0, 0.0))
+        if self.rotation.x:
+            matrix = glm.rotate(matrix, glm.radians(self.rotation.x), glm.vec3(1.0, 0.0, 0.0))
+        if self.scale != glm.vec3(1.0):
+            matrix = glm.scale(matrix, self.scale)
         return matrix
 
 
@@ -257,10 +257,7 @@ class Object(Entity):
             for y in (y0, y1)
             for z in (z0, z1)
         ]
-        return (
-            glm.vec3(*(min(c[i] for c in corners) for i in range(3))),
-            glm.vec3(*(max(c[i] for c in corners) for i in range(3))),
-        )
+        return reduce(glm.min, corners), reduce(glm.max, corners)
 
     def apply_texture(self, texture: Texture, tile: Optional[float] = None) -> None:
         """
@@ -325,10 +322,7 @@ class Group(Entity):
     ) -> Tuple[glm.vec3, glm.vec3]:
         model = self.world_matrix(parent)
         boxes = [part.bounds(model) for part in self.parts]
-        return (
-            glm.vec3(*(min(b[0][i] for b in boxes) for i in range(3))),
-            glm.vec3(*(max(b[1][i] for b in boxes) for i in range(3))),
-        )
+        return reduce(glm.min, (b[0] for b in boxes)), reduce(glm.max, (b[1] for b in boxes))
 
     def render(self, renderer, parent: Optional[glm.mat4x4] = None) -> None:
         model = self.world_matrix(parent)

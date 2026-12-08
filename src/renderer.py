@@ -98,6 +98,16 @@ class Renderer:
         glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE)
         glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_WRAP_R, GL_CLAMP_TO_EDGE)
         glBindTexture(GL_TEXTURE_CUBE_MAP, 0)
+        # confere o framebuffer de sombra uma vez só, em vez de a cada face desenhada
+        glBindFramebuffer(GL_FRAMEBUFFER, self.shadow_fbo)
+        glFramebufferTexture2D(
+            GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_CUBE_MAP_POSITIVE_X, self.shadow_map, 0
+        )
+        glDrawBuffer(GL_NONE)
+        glReadBuffer(GL_NONE)
+        if glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE:
+            raise RuntimeError("self-shadow framebuffer is incomplete")
+        glBindFramebuffer(GL_FRAMEBUFFER, 0)
 
         glPolygonMode(GL_FRONT_AND_BACK, self.render_mode.value)
         glClearColor(*COLORS["WHITE"].to_gpu())
@@ -220,7 +230,18 @@ class Renderer:
         glViewport(0, 0, self.shadow_size, self.shadow_size)
         glPolygonMode(GL_FRONT_AND_BACK, GL_FILL)
 
+        rel_low, rel_high = low - light_position, high - light_position
+
+        def nearest_abs(a: float, b: float) -> float:
+            return 0.0 if a <= 0.0 <= b else min(abs(a), abs(b))
+
         for face, (direction, up) in enumerate(directions):
+            # só as faces do cubo cuja pirâmide de 90° pode conter a caixa do objeto
+            axis = 0 if direction.x else 1 if direction.y else 2
+            reach = rel_high[axis] if direction[axis] > 0 else -rel_low[axis]
+            others = [nearest_abs(rel_low[a], rel_high[a]) for a in range(3) if a != axis]
+            if reach < 0 or any(reach < o for o in others):
+                continue
             glFramebufferTexture2D(
                 GL_FRAMEBUFFER,
                 GL_DEPTH_ATTACHMENT,
@@ -228,8 +249,6 @@ class Renderer:
                 self.shadow_map,
                 0,
             )
-            if glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE:
-                raise RuntimeError("self-shadow framebuffer is incomplete")
             light_view = glm.lookAt(light_position, light_position + direction, up)
             light_space = projection * light_view
             glUniformMatrix4fv(
