@@ -21,7 +21,6 @@ from src.events import (
     ToggleNight,
     UpdateZoomLevel,
 )
-from src.objects.components import Block
 from src.objects.components.shapes2d.square import Square
 from src.renderer import Renderer
 from src.state import GameMode, State
@@ -128,12 +127,10 @@ class Controls:
                     and sidebar.width <= xpos < self.state.window.width
                     and 0 <= ypos < self.state.window.height
                 ):
-                    self.state.update_cursor(xpos, ypos)
-                    obj = item.create()
-                    position = self.state.cursor.transform.position
-                    y = obj.height / 2 if isinstance(obj, Block) else 0
-                    obj.move_to(position.x, y, position.z)
-                    self.state.handle_event(SpawObject(object=obj))
+                    if item.coating is not None:
+                        self.state.apply_coating(xpos, ypos, item.coating)
+                    else:
+                        self.state.spawn_at(item.create(), xpos, ypos)
             elif action == glfw.RELEASE:
                 self.state.handle_event(ReleaseObject())
             elif action == glfw.PRESS and self.state.mode is GameMode.BUILD:

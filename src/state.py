@@ -3,7 +3,7 @@ from __future__ import annotations
 from enum import Enum
 from functools import singledispatchmethod
 from math import floor
-from typing import List, Optional, Union
+from typing import List, Optional, Tuple, Union
 
 import glfw
 from OpenGL.GL import *
@@ -36,8 +36,9 @@ from src.objects import COLORS, Color, Entity, Group, Transform
 from src.objects.components import Block
 from src.objects.cursor import CURSOR_GRID_STEP, Cursor
 from src.scenes import Scene
-from src.scenes.coffee_shop import CoffeeShopScene
+from src.scenes.coffee_shop import ROOM_SIZE, WALL_HEIGHT, CoffeeShopScene, Wall
 from src.sidebar import Sidebar
+from src.texture import Texture
 from src.window import Window
 
 AnyCamera = Union[IsometricCamera, PerspectiveCamera]
@@ -186,6 +187,104 @@ class State:
     def _footprint_contains(low: glm.vec3, high: glm.vec3, point: glm.vec3) -> bool:
         return low.x <= point.x <= high.x and low.z <= point.z <= high.z
 
+    @staticmethod
+    def _ray_hits_box(ray, low: glm.vec3, high: glm.vec3) -> bool:
+        origin, direction = ray
+        near, far = float("-inf"), float("inf")
+        for i in range(3):
+            if abs(direction[i]) < 1e-8:
+                if not low[i] <= origin[i] <= high[i]:
+                    return False
+                continue
+            t0, t1 = sorted(
+                ((low[i] - origin[i]) / direction[i], (high[i] - origin[i]) / direction[i])
+            )
+            near, far = max(near, t0), min(far, t1)
+        return near <= far
+
+    def _room_hit(self, ray, with_floor: bool = False):
+        """(t, parede visível ou piso, ponto) mais perto da câmera sob o raio"""
+        origin, direction = ray
+        half = ROOM_SIZE / 2
+        hits = []
+        for wall in self.scene.walls:
+            facing = glm.dot(wall.side, direction)
+            if facing >= 0:  # parede escondida
+                continue
+            t = (-half - glm.dot(wall.side, origin)) / facing
+            point = origin + direction * t
+            along = point.x if wall.side.z else point.z
+            if abs(along) <= half and 0 <= point.y <= WALL_HEIGHT:
+                hits.append((t, wall, point))
+        if with_floor and direction.y < 0:
+            t = -origin.y / direction.y
+            point = origin + direction * t
+            if abs(point.x) <= half and abs(point.z) <= half:
+                hits.append((t, self.scene.floor, point))
+        return min(hits, key=lambda hit: hit[0], default=None)
+
+    def _mount_to_wall(self, obj: Entity, wall: Wall, point: glm.vec3) -> None:
+        """Cola o objeto na face interna da parede, inteiro entre piso, teto e cantos"""
+        side = wall.side
+        obj.rotate_to(0, glm.degrees(glm.atan(side.x, side.z)), 0)
+        obj.move_to(point.x, point.y, point.z)
+        low, high = obj.bounds()
+        half = ROOM_SIZE / 2
+        axis = 0 if side.z else 2
+        shift = glm.vec3()
+        shift.y = -low.y if low.y < 0 else min(WALL_HEIGHT - high.y, 0)
+        shift[axis] = -half - low[axis] if low[axis] < -half else min(half - high[axis], 0)
+        obj.move_by(shift.x, shift.y, shift.z)
+
+    def apply_coating(self, x: float, y: float, coating: Tuple[Optional[str], Color]) -> None:
+        """Textura/cor só na parede visível ou no piso sob o mouse"""
+        hit = self._room_hit(self._ray(x, y), with_floor=True)
+        if hit is None:
+            return
+        block = hit[1]
+        name, block.color = coating
+        if name is None:
+            block.texture = None
+        else:
+            block.apply_texture(Texture.load(name), block.uv_tile or 1.5)
+
+    def spawn_at(self, obj: Entity, x: float, y: float) -> None:
+        """Cria o objeto sob o mouse, respeitando o mount"""
+        ray = self._ray(x, y)
+        surface = None
+        if obj.mount == "wall":
+            hit = self._room_hit(ray)
+            if hit is None:
+                return
+            self._mount_to_wall(obj, hit[1], hit[2])
+        else:
+            if obj.mount == "surface":
+                surface = self._surface_under(ray, obj)
+            plane = WALL_HEIGHT if obj.mount == "ceiling" else surface[1] if surface else 0.0
+            point = self._ground(ray, plane)
+            half = ROOM_SIZE / 2
+            px, pz = (
+                max(-half, min(half, (floor(c / CURSOR_GRID_STEP) + 0.5) * CURSOR_GRID_STEP))
+                for c in (point.x, point.z)
+            )
+            lift = obj.height / 2 if isinstance(obj, Block) and obj.mount != "ceiling" else 0
+            obj.move_to(px, plane + lift, pz)
+        self.handle_event(SpawObject(object=obj))
+        if surface:
+            self._attach(obj, surface)
+
+    def _attach(self, obj: Entity, surface) -> None:
+        """Faz o prop passar a fazer parte da superfície onde foi solto"""
+        parent, _, matrix = surface
+        local = glm.inverse(parent.world_matrix(matrix)) * obj.model
+        self.scene.objects.remove(obj)
+        obj.transform = Transform(
+            position=glm.vec3(local[3]),
+            rotation=glm.dvec3(0, self._yaw(local), 0),
+            scale=obj.transform.scale,
+        )
+        parent.parts.append(obj)
+
     def pick(self, x: float, y: float) -> Optional[Entity]:
         """
         Objeto selecionável cujo "pé" (a pegada no plano em que ele está apoiado)
@@ -198,7 +297,12 @@ class State:
             if not entity.selectable:
                 continue
             low, high = entity.bounds(matrix)
-            if self._footprint_contains(low, high, self._ground(ray, low.y)):
+            if entity.mount in ("wall", "ceiling"):
+                # a pegada no chão é fina demais: testa o raio contra a caixa
+                inside = self._ray_hits_box(ray, low, high)
+            else:
+                inside = self._footprint_contains(low, high, self._ground(ray, low.y))
+            if inside:
                 area = (high.x - low.x) * (high.z - low.z)
                 if area < best_area:
                     best, best_area = entity, area
@@ -227,8 +331,15 @@ class State:
         grabbed = self.grabbed
         assert grabbed is not None
         ray = self._ray(x, y)
+        if grabbed.mount == "wall":
+            hit = self._room_hit(ray)
+            if hit is not None:
+                self._mount_to_wall(grabbed, hit[1], hit[2])
+            return
         self.drop_surface = self._surface_under(ray, grabbed)
         plane = self.drop_surface[1] if self.drop_surface else 0.0
+        if grabbed.mount == "ceiling":
+            plane = WALL_HEIGHT
         point = self._ground(ray, plane)
         mouse = glm.vec2(point.x, point.z)
         here = glm.vec2(grabbed.get_x(), grabbed.transform.position.z)
@@ -239,6 +350,9 @@ class State:
         anchor_mouse, anchor_object = self.grab_anchor
         delta = (mouse - anchor_mouse) / self.grab_snap
         target = anchor_object + glm.vec2(round(delta.x), round(delta.y)) * self.grab_snap
+        if grabbed.mount == "ceiling":
+            half = ROOM_SIZE / 2
+            target = glm.clamp(target, glm.vec2(-half), glm.vec2(half))
         grabbed.move_to(target.x, plane + self.grab_base_offset, target.y)
 
     def highlights(self) -> List[Block]:
@@ -357,6 +471,7 @@ class State:
             return
         parent, matrix = located
         low, _ = obj.bounds(matrix)
+        plane = WALL_HEIGHT if obj.mount == "ceiling" else low.y
         if parent is not None:
             # tira do grupo e solta na cena, mantendo posição e giro no mundo
             world = obj.world_matrix(matrix)
@@ -370,10 +485,10 @@ class State:
         self.grabbed = obj
         self.grab_snap = GRAB_SNAP_FINE if self.fine else CURSOR_GRID_STEP
         self.drop_surface = None
-        self.grab_plane = low.y
-        self.grab_base_offset = obj.get_y() - low.y
+        self.grab_plane = plane
+        self.grab_base_offset = obj.get_y() - plane
         x, y = glfw.get_cursor_pos(self.window.inner)
-        point = self._ground(self._ray(x, y), low.y)
+        point = self._ground(self._ray(x, y), plane)
         self.grab_anchor = (
             glm.vec2(point.x, point.z),
             glm.vec2(obj.get_x(), obj.transform.position.z),
@@ -386,16 +501,7 @@ class State:
         surface, self.drop_surface = self.drop_surface, None
         if obj is None or surface is None:
             return
-        # props soltos sobre uma superfície passam a fazer parte dela
-        parent, _, matrix = surface
-        local = glm.inverse(parent.world_matrix(matrix)) * obj.model
-        self.scene.objects.remove(obj)
-        obj.transform = Transform(
-            position=glm.vec3(local[3]),
-            rotation=glm.dvec3(0, self._yaw(local), 0),
-            scale=obj.transform.scale,
-        )
-        parent.parts.append(obj)
+        self._attach(obj, surface)
 
     @handle_event.register
     def _(self, event: ToggleNight) -> None:
@@ -415,7 +521,7 @@ class State:
             return
         self.grid_dirty = True
         obj = self.selected_entity
-        if obj is not None:
+        if obj is not None and obj.mount != "wall":
             rotation = obj.transform.rotation
             obj.rotate_to(rotation.x, (rotation.y + event.degrees) % 360, rotation.z)
 

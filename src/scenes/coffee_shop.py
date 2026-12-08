@@ -99,18 +99,17 @@ class CoffeeShopScene(Scene):
         self.sky_intensity = SUN_INTENSITY
         self.night = False
 
-        self.objects.append(
-            Block(
-                width=ROOM_SIZE,
-                height=FLOOR_THICKNESS,
-                depth=ROOM_SIZE,
-                transform=Transform.at(0, -FLOOR_THICKNESS / 2, 0),
-                color=COLORS["WHITE"],
-                grid_enabled=True,
-                texture=Texture("madeira.png"),
-                uv_tile=1.0,
-            )
+        self.floor = Block(
+            width=ROOM_SIZE,
+            height=FLOOR_THICKNESS,
+            depth=ROOM_SIZE,
+            transform=Transform.at(0, -FLOOR_THICKNESS / 2, 0),
+            color=COLORS["WHITE"],
+            grid_enabled=True,
+            texture=Texture("madeira.png"),
+            uv_tile=1.0,
         )
+        self.objects.append(self.floor)
 
         outer = ROOM_SIZE + 2 * WALL_THICKNESS
         reach = half + WALL_THICKNESS / 2
