@@ -31,6 +31,7 @@ from src.events import (
     ToggleNight,
     UpdateZoomLevel,
 )
+from src.grid import Grid
 from src.objects import COLORS, Color, Entity, Group, Transform
 from src.objects.components import Block
 from src.objects.cursor import CURSOR_GRID_STEP, Cursor
@@ -57,6 +58,7 @@ CURSOR_COLOR = Color(0, 0.5, 0, 0.5)
 CURSOR_HOVER_COLOR = Color(1, 0.8, 0, 0.6)
 HOVER_COLOR = Color(1, 0.85, 0.1, 0.3)
 SELECTED_COLOR = Color(0.1, 0.9, 0.3, 0.35)
+PLAYER_RADIUS = 0.2
 HIGHLIGHT_PADDING = 0.03
 HIGHLIGHT_HEIGHT = 0.04
 GRAB_SNAP_FINE = 0.1  # passo do arrasto com shift, em unidades do mundo
@@ -80,6 +82,8 @@ class State:
         self.mode = GameMode.BUILD
         self.message = ""
         self.message_until = 0.0
+        self.grid = Grid()
+        self.grid_dirty = True
         self.selected = 0
         # objeto sob o mouse, objeto escolhido e objeto sendo arrastado
         self.hovered: Optional[Entity] = None
@@ -101,6 +105,13 @@ class State:
     def show_message(self, text: str, seconds: float = 4.0) -> None:
         self.message = text
         self.message_until = glfw.get_time() + seconds
+
+    def layout_grid(self) -> Grid:
+        """Grade de ocupação, refeita só se o layout mudou desde a última vez"""
+        if self.grid_dirty:
+            self.grid.rebuild(self.scene.objects)
+            self.grid_dirty = False
+        return self.grid
 
     def hud_lines(self) -> List[str]:
         lines = [self.mode.value]
@@ -315,6 +326,7 @@ class State:
     def _(self, event: SpawObject) -> None:
         if self.mode is not GameMode.BUILD:
             return
+        self.grid_dirty = True
         self.scene.objects.append(event.object)
         self.selected_entity = event.object
         print(f"spawed object {event.object}")
@@ -323,6 +335,7 @@ class State:
     def _(self, event: RemoveSelectedObject) -> None:
         if self.mode is not GameMode.BUILD:
             return
+        self.grid_dirty = True
         obj = self.selected_entity
         located = self._locate(obj) if obj is not None else None
         if located is None:
@@ -336,6 +349,7 @@ class State:
     def _(self, event: GrabObject) -> None:
         if self.mode is not GameMode.BUILD:
             return
+        self.grid_dirty = True
         obj = self.selected_entity = self.hovered
         self.grabbed = None
         located = self._locate(obj) if obj is not None else None
@@ -368,6 +382,7 @@ class State:
     @handle_event.register
     def _(self, event: ReleaseObject) -> None:
         obj, self.grabbed = self.grabbed, None
+        self.grid_dirty = True
         surface, self.drop_surface = self.drop_surface, None
         if obj is None or surface is None:
             return
@@ -398,6 +413,7 @@ class State:
     def _(self, event: RotateSelectedObject) -> None:
         if self.mode is not GameMode.BUILD:
             return
+        self.grid_dirty = True
         obj = self.selected_entity
         if obj is not None:
             rotation = obj.transform.rotation
@@ -414,6 +430,7 @@ class State:
     def _(self, event: MoveSelectedObject) -> None:
         if self.mode is not GameMode.BUILD:
             return
+        self.grid_dirty = True
         obj = self.selected_object()
         if obj is not None:
             obj.move_by(event.dx, event.dy, event.dz)
@@ -421,6 +438,7 @@ class State:
     @handle_event.register
     def _(self, event: ChangeModeRequest) -> None:
         self.mode = self.mode.next()
+        self.grid_dirty = True
         print(f"change mode to: {self.mode}")
         # sai da edição: solta o que estava no arrasto e limpa a seleção
         self.grabbed = self.hovered = self.selected_entity = self.drop_surface = None
@@ -432,7 +450,19 @@ class State:
     @handle_event.register
     def _(self, event: MoveCamera) -> None:
         # as duas câmeras andam com WASD, cada uma do seu jeito
-        self.camera.move(event.forward, event.strafe, event.dt)
+        camera = self.camera
+        if not isinstance(camera, PerspectiveCamera):
+            camera.move(event.forward, event.strafe, event.dt)
+            return
+        # testa um eixo por vez (X, depois Z) para deslizar nas paredes e móveis
+        old = glm.vec3(camera.position)
+        camera.move(event.forward, event.strafe, event.dt)
+        new = glm.vec3(camera.position)
+        grid = self.layout_grid()
+        camera.position.x = new.x if grid.fits(new.x, old.z, PLAYER_RADIUS) else old.x
+        camera.position.z = (
+            new.z if grid.fits(camera.position.x, new.z, PLAYER_RADIUS) else old.z
+        )
 
     @handle_event.register
     def _(self, event: RotateCamera) -> None:
@@ -454,4 +484,8 @@ class State:
     def start(self) -> None:
         self.scene = CoffeeShopScene()
         self.isometric_camera.set_zoom(self.scene.iso_zoom)
+        position = self.perspective_camera.position
+        position.x, position.z = self.layout_grid().nearest_free(
+            position.x, position.z, PLAYER_RADIUS
+        )
         print(f"{len(self.scene.objects)} objetos na aplicação")
