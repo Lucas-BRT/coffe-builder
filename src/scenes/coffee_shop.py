@@ -26,35 +26,44 @@ WALL_HEIGHT = 2.4
 WALL_THICKNESS = 0.1
 FLOOR_THICKNESS = 0.05
 
-FLOOR_COLOR = Color(0.85, 0.55, 0.28, 1)  # madeira cor de mel
-BACK_WALL_COLOR = Color(0.1, 0.6, 0.58, 1)  # verde-azulado
-SIDE_WALL_COLOR = Color(0.96, 0.72, 0.2, 1)  # mostarda
-CEILING_COLOR = Color(0.95, 0.92, 0.86, 1)
+ISLAND_SIZE = 16.0  # grama até aqui, com a calçada em volta da sala
+SIDEWALK_WIDTH = 1.5
+
+FLOOR_COLOR = Color(0.8, 0.86, 0.95, 1)  # tinta clara sobre a madeira
+BACK_WALL_COLOR = Color(0.62, 0.70, 0.58, 1)  # verde-sálvia
+SIDE_WALL_COLOR = Color(0.93, 0.87, 0.76, 1)  # creme
+CEILING_COLOR = Color(0.96, 0.93, 0.87, 1)
+SIDEWALK_COLOR = Color(0.82, 0.8, 0.76, 1)
+GRASS_COLOR = Color(0.52, 0.66, 0.42, 1)
 LIGHT_COLOR = Color(1.0, 0.86, 0.62, 1)
 
 # astro que ilumina a sala de longe: sol de dia, lua (mais fraca e azulada) de noite
 SUN_INTENSITY = 0.35
 MOON_COLOR = Color(0.5, 0.62, 1.0, 1)
 MOON_INTENSITY = 0.12
-DAY_SKY_COLOR = Color(1, 1, 1, 1)
-NIGHT_SKY_COLOR = Color(0.03, 0.04, 0.1, 1)
+GOLDEN_COLOR = Color(1.0, 0.62, 0.32, 1)  # luz do entardecer
 
-DAY_SECONDS = 240.0  # duração de um dia inteiro
+# céu (topo, base) de dia, ao entardecer e à noite
+DAY_SKY = (Color(0.98, 0.85, 0.7, 1), Color(0.99, 0.94, 0.86, 1))
+DUSK_SKY = (Color(0.55, 0.42, 0.62, 1), Color(0.98, 0.62, 0.4, 1))
+NIGHT_SKY = (Color(0.04, 0.05, 0.12, 1), Color(0.1, 0.12, 0.24, 1))
+
+DAY_SECONDS = 600.0  # duração de um dia inteiro
 NOON = 0.5  # time_of_day: 0 = meia-noite, 0.25 = nascer do sol, 0.75 = pôr do sol
 
-COUNTER_BODY_COLOR = Color(0.78, 0.2, 0.18, 1)  # vermelho tijolo
+COUNTER_BODY_COLOR = Color(0.7, 0.4, 0.32, 1)  # terracota apagada
 COUNTER_TOP_COLOR = Color(0.97, 0.95, 0.9, 1)  # mármore claro
 COUNTER_PLINTH_COLOR = Color(0.2, 0.12, 0.08, 1)
 
 TABLE_TOP_COLOR = Color(0.98, 0.93, 0.82, 1)
-WOOD_COLOR = Color(0.42, 0.22, 0.1, 1)  # estrutura de mesas e cadeiras
+WOOD_COLOR = Color(0.42, 0.26, 0.16, 1)  # estrutura de mesas e cadeiras
 
 # cada conjunto de mesa ganha uma cor de assento diferente
 SEAT_COLORS = [
-    Color(0.95, 0.35, 0.3, 1),  # coral
-    Color(0.2, 0.55, 0.9, 1),  # azul
-    Color(0.98, 0.78, 0.15, 1),  # amarelo
-    Color(0.35, 0.75, 0.35, 1),  # verde
+    Color(0.85, 0.55, 0.52, 1),  # rosa antigo
+    Color(0.45, 0.58, 0.72, 1),  # jeans
+    Color(0.88, 0.74, 0.42, 1),  # mostarda suave
+    Color(0.55, 0.68, 0.52, 1),  # sálvia
 ]
 
 
@@ -106,12 +115,30 @@ class CoffeeShopScene(Scene):
             height=FLOOR_THICKNESS,
             depth=ROOM_SIZE,
             transform=Transform.at(0, -FLOOR_THICKNESS / 2, 0),
-            color=COLORS["WHITE"],
+            color=FLOOR_COLOR,
             grid_enabled=True,
             texture=Texture("madeira.png"),
             uv_tile=1.0,
         )
         self.objects.append(self.floor)
+
+        # calçada e grama ficam abaixo do piso da sala
+        sidewalk = ROOM_SIZE + 2 * (WALL_THICKNESS + SIDEWALK_WIDTH)
+        for size, top, color in (
+            (ISLAND_SIZE, -0.06, GRASS_COLOR),
+            (sidewalk, -0.03, SIDEWALK_COLOR),
+        ):
+            self.objects.append(
+                Block(
+                    width=size,
+                    height=0.1,
+                    depth=size,
+                    transform=Transform.at(0, top - 0.05, 0),
+                    color=color,
+                    grid_enabled=True,
+                    self_shadow_enabled=False,
+                )
+            )
 
         outer = ROOM_SIZE + 2 * WALL_THICKNESS
         reach = half + WALL_THICKNESS / 2
@@ -141,11 +168,16 @@ class CoffeeShopScene(Scene):
         )
         self.objects += [*self.walls, self.ceiling]
 
-        # luz, chão e paredes ficam fixos
+        # luz, chão, calçada e paredes ficam fixos
         for structure in self.objects:
             structure.selectable = False
 
-        counter = LCounter(transform=Transform.at(-1.2, 0, -1.9))
+        counter = LCounter(
+            transform=Transform.at(-1.2, 0, -1.9),
+            body_color=COUNTER_BODY_COLOR,
+            top_color=COUNTER_TOP_COLOR,
+            plinth_color=COUNTER_PLINTH_COLOR,
+        )
         counter.parts += [
             CoffeeMachine(transform=Transform.at(0.7, counter.height, -0.1)),
             Cup(transform=Transform.at(0.0, counter.height, 0.1)),
@@ -195,6 +227,8 @@ class CoffeeShopScene(Scene):
         return not 0.25 <= self.time_of_day < 0.75
 
     def update(self, dt: float) -> None:
+        if self.time_frozen:
+            return
         self.time_of_day = (self.time_of_day + dt / DAY_SECONDS) % 1.0
         self._apply_time()
 
@@ -209,11 +243,19 @@ class CoffeeShopScene(Scene):
         # o astro faz o mesmo arco de dia e de noite; a lua só tem outra cor e força
         pull = 25 - cos(angle) * 30
         self.light.move_to(pull, max(abs(height) * 50, 15), pull)
-        t = min(max((height + 0.2) / 0.4, 0.0), 1.0)
-        day = t * t * (3 - 2 * t)
-        self.light.color = mix(MOON_COLOR, LIGHT_COLOR, day)
-        self.sky_intensity = MOON_INTENSITY + (SUN_INTENSITY - MOON_INTENSITY) * day
-        self.sky_color = mix(NIGHT_SKY_COLOR, DAY_SKY_COLOR, day)
+
+        def smooth(x: float) -> float:
+            x = min(max(x, 0.0), 1.0)
+            return x * x * (3 - 2 * x)
+
+        # night: noite -> entardecer, day: entardecer -> dia
+        night, day = smooth((height + 0.15) / 0.3), smooth((height - 0.15) / 0.35)
+        self.light.color = mix(mix(MOON_COLOR, GOLDEN_COLOR, night), LIGHT_COLOR, day)
+        self.sky_intensity = MOON_INTENSITY + (SUN_INTENSITY - MOON_INTENSITY) * night
+        self.sky_top, self.sky_color = (
+            mix(mix(n, d, night), y, day)
+            for n, d, y in zip(NIGHT_SKY, DUSK_SKY, DAY_SKY)
+        )
         if self.is_night != self._night_applied:
             # luminárias só mudam na virada, o toggle manual vale entre elas
             self._night_applied = self.is_night

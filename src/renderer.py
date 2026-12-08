@@ -115,10 +115,17 @@ class Renderer:
             self.state.window.framebuffer_width
             / max(self.state.window.framebuffer_height, 1)
         )
-        self.grid_visible = self.state.mode is GameMode.BUILD
+        # a grade só aparece enquanto algo está sendo arrastado
+        self.grid_visible = self.state.mode is GameMode.BUILD and (
+            self.state.grabbed is not None or self.sidebar.dragging is not None
+        )
         glClearColor(*self.state.scene.sky_color.to_gpu())
         glClear(GL_DEPTH_BUFFER_BIT)
         glClear(GL_COLOR_BUFFER_BIT)
+        scene = self.state.scene
+        self.sidebar.render_sky(
+            self.state.window.width, self.state.window.height, scene.sky_top, scene.sky_color
+        )
         glUseProgram(self.shader)
         glUniformMatrix4fv(self.view_uniform_loc, 1, GL_FALSE, glm.value_ptr(view))
         glUniformMatrix4fv(self.proj_uniform_loc, 1, GL_FALSE, glm.value_ptr(proj))
@@ -152,13 +159,6 @@ class Renderer:
                 len(self.lights),
                 np.array([f for _, _, f in self.lights], dtype=np.float32),
             )
-        if self.grid_visible:
-            self.state.update_world_grid(
-                self.state.window.framebuffer_width
-                / max(self.state.window.framebuffer_height, 1)
-            )
-            self.state.world_grid.render(self)
-
         # Renderiza a cena que está carregada atualmente no estado
         # usando o renderizador atual
         self.state.scene.render(self)

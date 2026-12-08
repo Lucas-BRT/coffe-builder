@@ -26,7 +26,9 @@ class Scene:
     # força do astro (sol/lua); como ele não perde força com a distância, é bem menor
     # que a de uma lâmpada próxima
     sky_intensity: float = 0.35
-    sky_color: Color = field(default_factory=lambda: COLORS["WHITE"])
+    sky_color: Color = field(default_factory=lambda: COLORS["WHITE"])  # base do céu
+    sky_top: Color = field(default_factory=lambda: COLORS["WHITE"])
+    time_frozen: bool = False
     # id() dos objetos escondidos (paredes e teto na câmera isométrica)
     hidden: Set[int] = field(default_factory=set)
 

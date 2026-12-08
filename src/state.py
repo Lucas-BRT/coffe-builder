@@ -29,6 +29,7 @@ from src.events import (
     SelectNextObject,
     SpawObject,
     ToggleNight,
+    ToggleTimeFreeze,
     UpdateZoomLevel,
 )
 from src.grid import Grid
@@ -76,12 +77,6 @@ class State:
         self.perspective_camera = PerspectiveCamera()
         self.camera: AnyCamera = self.isometric_camera  # começa na isométrica
         self.cursor = Cursor()
-        self.world_grid = Block(
-            transform=Transform.at(0, -0.0575, 0),
-            color=COLORS["WHITE"],
-            grid_enabled=True,
-            self_shadow_enabled=False,
-        )
         self.mode = GameMode.BUILD
         self.message = ""
         self.message_until = 0.0
@@ -119,6 +114,8 @@ class State:
 
     def hud_lines(self) -> List[str]:
         lines = [self.mode.value]
+        if self.scene.time_frozen:
+            lines.append("HORA PAUSADA")
         if self.message and glfw.get_time() < self.message_until:
             lines.append(self.message)
         return lines
@@ -386,22 +383,6 @@ class State:
             boxes.append(box)
         return boxes
 
-    def update_world_grid(self, aspect: float) -> None:
-        window = self.window
-        center = self.isometric_camera.mouse_to_world(
-            window.width / 2,
-            window.height / 2,
-            window.width,
-            window.height,
-            aspect,
-        )
-        size = max(
-            self.isometric_camera.zoom_level,
-            self.isometric_camera.zoom_level * aspect,
-        ) * 8
-        self.world_grid.move_to(center.x, -0.0575, center.z)
-        self.world_grid.scale_to(size, 0.005, size)
-
     def update(self, dt: float = 0.0) -> None:
         self.isometric_camera.update_rotation(dt)
         if self.mode is not GameMode.BUILD:
@@ -517,6 +498,10 @@ class State:
         toggle = getattr(self.scene, "toggle_night", None)
         if toggle is not None:
             toggle()
+
+    @handle_event.register
+    def _(self, event: ToggleTimeFreeze) -> None:
+        self.scene.time_frozen = not self.scene.time_frozen
 
     @handle_event.register
     def _(self, event: InteractWithSelectedObject) -> None:

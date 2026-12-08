@@ -19,6 +19,7 @@ from src.events import (
     SelectNextObject,
     SpawObject,
     ToggleNight,
+    ToggleTimeFreeze,
     UpdateZoomLevel,
 )
 from src.objects.components.shapes2d.square import Square
@@ -59,6 +60,8 @@ class Controls:
                 self.state.handle_event(RemoveSelectedObject())
             if key == glfw.KEY_N:
                 self.state.handle_event(ToggleNight())
+            if key == glfw.KEY_P:
+                self.state.handle_event(ToggleTimeFreeze())
             if key == glfw.KEY_SPACE:
                 self.state.handle_event(InteractWithSelectedObject())
             if key == glfw.KEY_R:

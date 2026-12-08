@@ -58,7 +58,7 @@ void main() {
                     smoothstep(0.0, line_width.x, distance_to_line.x),
                     smoothstep(0.0, line_width.y, distance_to_line.y)
                 );
-        base_color = mix(base_color, vec3(0.25, 0.18, 0.12), grid_line);
+        base_color = mix(base_color, vec3(1.0, 0.97, 0.9), grid_line * 0.6);
     }
 
     vec3 view_direction = normalize(camera_position - vPos);
@@ -89,6 +89,6 @@ void main() {
         direct += (base_color * diffuse + vec3(specular * specular_strength))
             * light_colors[i] * attenuation * 3.0 * (1.0 - shadow);
     }
-    vec3 ambient = base_color * 0.2;
+    vec3 ambient = base_color * vec3(0.3, 0.26, 0.22);
     FragColor = vec4(ambient + direct, base.a);
 }

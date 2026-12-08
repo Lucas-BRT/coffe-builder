@@ -40,6 +40,11 @@ class ToggleNight(Event):
 
 
 @dataclass
+class ToggleTimeFreeze(Event):
+    pass
+
+
+@dataclass
 class InteractWithSelectedObject(Event):
     """Espaço: aciona o objeto selecionado (ligar/desligar a luminária)"""
 
