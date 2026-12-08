@@ -13,10 +13,10 @@ class Grinder(Group):
     width: float = 0.18
     depth: float = 0.24
     height: float = 0.42
-    body_color: Color = field(default_factory=lambda: Color(0.22, 0.22, 0.25, 1))
-    steel_color: Color = field(default_factory=lambda: Color(0.74, 0.76, 0.8, 1))
-    hopper_color: Color = field(default_factory=lambda: Color(0.78, 0.88, 0.95, 0.5))
-    bean_color: Color = field(default_factory=lambda: Color(0.3, 0.16, 0.08, 1))
+    body_color: Color = field(default_factory=lambda: Color(0.28, 0.25, 0.23, 1))
+    steel_color: Color = field(default_factory=lambda: Color(0.74, 0.73, 0.71, 1))
+    hopper_color: Color = field(default_factory=lambda: Color(0.82, 0.88, 0.91, 0.5))
+    bean_color: Color = field(default_factory=lambda: Color(0.34, 0.21, 0.13, 1))
 
     parts: List[Entity] = field(init=False)
 
@@ -85,7 +85,7 @@ class Grinder(Group):
                 height=0.02,
                 segments=8,
                 transform=Transform.at(body_r + 0.006, base_h + body_h * 0.5, body_z, rz=90),
-                color=Color(0.78, 0.2, 0.18, 1),
+                color=Color(0.70, 0.40, 0.32, 1),
             ),
             Cylinder(
                 radius=body_r * 0.88,

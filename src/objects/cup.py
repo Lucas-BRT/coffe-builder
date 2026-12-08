@@ -11,8 +11,8 @@ class Cup(Group):
 
     radius: float = 0.04
     height: float = 0.06
-    cup_color: Color = field(default_factory=lambda: Color(0.97, 0.95, 0.9, 1))
-    coffee_color: Color = field(default_factory=lambda: Color(0.25, 0.13, 0.07, 1))
+    cup_color: Color = field(default_factory=lambda: Color(0.96, 0.93, 0.87, 1))
+    coffee_color: Color = field(default_factory=lambda: Color(0.28, 0.17, 0.10, 1))
 
     parts: List[Entity] = field(init=False)
 

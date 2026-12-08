@@ -12,7 +12,7 @@ class Painting(Group):
     width: float = 0.75
     height: float = 0.55
     depth: float = 0.035
-    frame_color: Color = field(default_factory=lambda: Color(0.42, 0.22, 0.1, 1))
+    frame_color: Color = field(default_factory=lambda: Color(0.42, 0.26, 0.16, 1))
     canvas_color: Color = field(default_factory=lambda: Color(0.95, 0.91, 0.83, 1))
 
     parts: List[Entity] = field(init=False)
@@ -41,21 +41,21 @@ class Painting(Group):
                 height=0.004,
                 segments=10,
                 transform=Transform.at(-inner_w * 0.14, inner_h * 0.08, art_z, rx=90),
-                color=Color(0.92, 0.62, 0.22, 1),
+                color=Color(0.88, 0.74, 0.42, 1),
             ),
             Block(
                 width=inner_w * 0.85,
                 height=inner_h * 0.28,
                 depth=0.004,
                 transform=Transform.at(0, -inner_h * 0.24, art_z + 0.001),
-                color=Color(0.74, 0.34, 0.24, 1),
+                color=Color(0.70, 0.40, 0.32, 1),
             ),
             Block(
                 width=inner_w * 0.45,
                 height=inner_h * 0.16,
                 depth=0.004,
                 transform=Transform.at(inner_w * 0.18, -inner_h * 0.1, art_z + 0.002),
-                color=Color(0.16, 0.52, 0.5, 1),
+                color=Color(0.32, 0.52, 0.50, 1),
             ),
         ]
         texturize(self.parts, "madeira_clara.png", 0.3, self.frame_color)

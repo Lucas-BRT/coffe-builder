@@ -11,10 +11,10 @@ class Menu(Group):
     width: float = 1.4
     height: float = 0.75
     depth: float = 0.04
-    frame_color: Color = field(default_factory=lambda: Color(0.42, 0.22, 0.1, 1))
-    board_color: Color = field(default_factory=lambda: Color(0.13, 0.15, 0.14, 1))
-    chalk_color: Color = field(default_factory=lambda: Color(0.95, 0.95, 0.88, 1))
-    title_color: Color = field(default_factory=lambda: Color(0.98, 0.8, 0.35, 1))
+    frame_color: Color = field(default_factory=lambda: Color(0.42, 0.26, 0.16, 1))
+    board_color: Color = field(default_factory=lambda: Color(0.18, 0.21, 0.19, 1))
+    chalk_color: Color = field(default_factory=lambda: Color(0.95, 0.93, 0.86, 1))
+    title_color: Color = field(default_factory=lambda: Color(0.88, 0.74, 0.42, 1))
 
     parts: List[Entity] = field(init=False)
 

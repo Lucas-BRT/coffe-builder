@@ -10,10 +10,10 @@ class DisplayFridge(Group):
     width: float = 1.1
     depth: float = 0.6
     height: float = 1.18
-    body_color: Color = field(default_factory=lambda: Color(0.42, 0.24, 0.12, 1))
-    frame_color: Color = field(default_factory=lambda: Color(0.2, 0.21, 0.23, 1))
-    deck_color: Color = field(default_factory=lambda: Color(0.92, 0.91, 0.88, 1))
-    glass_color: Color = field(default_factory=lambda: Color(0.72, 0.88, 0.96, 0.3))
+    body_color: Color = field(default_factory=lambda: Color(0.52, 0.35, 0.23, 1))
+    frame_color: Color = field(default_factory=lambda: Color(0.28, 0.24, 0.21, 1))
+    deck_color: Color = field(default_factory=lambda: Color(0.95, 0.92, 0.86, 1))
+    glass_color: Color = field(default_factory=lambda: Color(0.78, 0.88, 0.92, 0.3))
 
     parts: List[Entity] = field(init=False)
 
@@ -125,7 +125,7 @@ class DisplayFridge(Group):
                 height=0.06,
                 segments=10,
                 transform=Transform.at(w * 0.2, case_y0 + 0.03, 0.1),
-                color=Color(0.92, 0.68, 0.34, 1),
+                color=Color(0.88, 0.74, 0.42, 1),
             ),
             *[
                 Cylinder(
@@ -133,7 +133,7 @@ class DisplayFridge(Group):
                     height=0.048,
                     segments=8,
                     transform=Transform.at(x, shelf_y1 + 0.031, -0.02),
-                    color=Color(0.86, 0.56, 0.24, 1),
+                    color=Color(0.82, 0.63, 0.40, 1),
                 )
                 for x in (-0.28, -0.1, 0.08, 0.26)
             ],
@@ -146,9 +146,9 @@ class DisplayFridge(Group):
                     color=c,
                 )
                 for x, c in (
-                    (-0.24, Color(0.88, 0.36, 0.42, 1)),
-                    (0.0, Color(0.95, 0.85, 0.52, 1)),
-                    (0.24, Color(0.45, 0.26, 0.16, 1)),
+                    (-0.24, Color(0.85, 0.55, 0.52, 1)),
+                    (0.0, Color(0.88, 0.74, 0.42, 1)),
+                    (0.24, Color(0.45, 0.28, 0.18, 1)),
                 )
             ],
         ]

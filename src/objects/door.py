@@ -12,9 +12,9 @@ class Door(Group):
     width: float = 0.9
     height: float = 2.0
     depth: float = 0.07
-    frame_color: Color = field(default_factory=lambda: Color(0.36, 0.2, 0.1, 1))
-    leaf_color: Color = field(default_factory=lambda: Color(0.55, 0.34, 0.18, 1))
-    handle_color: Color = field(default_factory=lambda: Color(0.82, 0.72, 0.38, 1))
+    frame_color: Color = field(default_factory=lambda: Color(0.42, 0.26, 0.16, 1))
+    leaf_color: Color = field(default_factory=lambda: Color(0.56, 0.38, 0.25, 1))
+    handle_color: Color = field(default_factory=lambda: Color(0.84, 0.73, 0.46, 1))
 
     parts: List[Entity] = field(init=False)
 

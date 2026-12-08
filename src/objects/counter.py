@@ -29,9 +29,9 @@ class Counter(Group):
     top_thickness: float = 0.05
     overhang: float = 0.03
     plinth_height: float = 0.1
-    body_color: Color = field(default_factory=lambda: COLORS["BROWN"])
-    top_color: Color = field(default_factory=lambda: COLORS["LIGHT_GRAY"])
-    plinth_color: Color = field(default_factory=lambda: COLORS["DARK_GRAY"])
+    body_color: Color = field(default_factory=lambda: Color(0.70, 0.40, 0.32, 1))
+    top_color: Color = field(default_factory=lambda: Color(0.96, 0.93, 0.87, 1))
+    plinth_color: Color = field(default_factory=lambda: Color(0.28, 0.20, 0.15, 1))
 
     # Redefine o campo do pai: o Counter monta as partes sozinho, então elas
     # não entram mais no __init__.

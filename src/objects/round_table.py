@@ -11,8 +11,8 @@ class RoundTable(Group):
     radius: float = 0.45
     height: float = 0.75
     top_thickness: float = 0.04
-    top_color: Color = field(default_factory=lambda: Color(0.98, 0.93, 0.82, 1))
-    leg_color: Color = field(default_factory=lambda: COLORS["DARK_GRAY"])
+    top_color: Color = field(default_factory=lambda: Color(0.96, 0.93, 0.87, 1))
+    leg_color: Color = field(default_factory=lambda: Color(0.42, 0.26, 0.16, 1))
 
     parts: List[Entity] = field(init=False)
 

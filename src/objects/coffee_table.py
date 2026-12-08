@@ -15,8 +15,8 @@ class CoffeeTable(Group):
     height: float = 0.42
     top_thickness: float = 0.04
     leg_thickness: float = 0.05
-    top_color: Color = field(default_factory=lambda: Color(0.55, 0.32, 0.15, 1))
-    leg_color: Color = field(default_factory=lambda: Color(0.42, 0.22, 0.1, 1))
+    top_color: Color = field(default_factory=lambda: Color(0.58, 0.41, 0.28, 1))
+    leg_color: Color = field(default_factory=lambda: Color(0.42, 0.26, 0.16, 1))
 
     parts: List[Entity] = field(init=False)
 

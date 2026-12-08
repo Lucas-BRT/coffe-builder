@@ -10,8 +10,8 @@ class Sofa(Group):
     width: float = 1.45
     depth: float = 0.68
     seat_height: float = 0.36
-    frame_color: Color = field(default_factory=lambda: Color(0.42, 0.22, 0.1, 1))
-    fabric_color: Color = field(default_factory=lambda: Color(0.72, 0.32, 0.22, 1))
+    frame_color: Color = field(default_factory=lambda: Color(0.42, 0.26, 0.16, 1))
+    fabric_color: Color = field(default_factory=lambda: Color(0.32, 0.52, 0.50, 1))
 
     parts: List[Entity] = field(init=False)
 

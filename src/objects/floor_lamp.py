@@ -12,10 +12,10 @@ class FloorLamp(Group):
     emits_light = True
 
     height: float = 1.6
-    base_color: Color = field(default_factory=lambda: COLORS["DARK_GRAY"])
-    shade_color: Color = field(default_factory=lambda: Color(0.98, 0.85, 0.5, 1))
-    off_shade_color: Color = field(default_factory=lambda: Color(0.45, 0.4, 0.28, 1))
-    light_color: Color = field(default_factory=lambda: Color(1.0, 0.85, 0.55, 1))
+    base_color: Color = field(default_factory=lambda: Color(0.30, 0.24, 0.19, 1))
+    shade_color: Color = field(default_factory=lambda: Color(0.97, 0.87, 0.64, 1))
+    off_shade_color: Color = field(default_factory=lambda: Color(0.56, 0.49, 0.38, 1))
+    light_color: Color = field(default_factory=lambda: Color(1.0, 0.84, 0.58, 1))
     # luz de perto não precisa de muita força: a atenuação quase não atua
     light_intensity: float = 0.3
     on: bool = True

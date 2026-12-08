@@ -15,9 +15,9 @@ class LCounter(Group):
     top_thickness: float = 0.05
     overhang: float = 0.03
     plinth_height: float = 0.1
-    body_color: Color = field(default_factory=lambda: Color(0.78, 0.2, 0.18, 1))
-    top_color: Color = field(default_factory=lambda: Color(0.97, 0.95, 0.9, 1))
-    plinth_color: Color = field(default_factory=lambda: Color(0.2, 0.12, 0.08, 1))
+    body_color: Color = field(default_factory=lambda: Color(0.70, 0.40, 0.32, 1))
+    top_color: Color = field(default_factory=lambda: Color(0.96, 0.93, 0.87, 1))
+    plinth_color: Color = field(default_factory=lambda: Color(0.28, 0.20, 0.15, 1))
 
     parts: List[Entity] = field(init=False)
 

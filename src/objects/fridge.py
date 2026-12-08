@@ -10,10 +10,10 @@ class Fridge(Group):
     width: float = 0.72
     depth: float = 0.65
     height: float = 1.82
-    body_color: Color = field(default_factory=lambda: Color(0.86, 0.88, 0.87, 1))
-    door_color: Color = field(default_factory=lambda: Color(0.92, 0.94, 0.93, 1))
-    trim_color: Color = field(default_factory=lambda: Color(0.24, 0.26, 0.28, 1))
-    handle_color: Color = field(default_factory=lambda: Color(0.68, 0.71, 0.75, 1))
+    body_color: Color = field(default_factory=lambda: Color(0.89, 0.84, 0.75, 1))
+    door_color: Color = field(default_factory=lambda: Color(0.94, 0.90, 0.82, 1))
+    trim_color: Color = field(default_factory=lambda: Color(0.32, 0.26, 0.22, 1))
+    handle_color: Color = field(default_factory=lambda: Color(0.76, 0.68, 0.54, 1))
 
     parts: List[Entity] = field(init=False)
 

@@ -11,9 +11,9 @@ class WallClock(Group):
 
     radius: float = 0.22
     depth: float = 0.045
-    rim_color: Color = field(default_factory=lambda: Color(0.36, 0.2, 0.1, 1))
-    face_color: Color = field(default_factory=lambda: Color(0.96, 0.94, 0.88, 1))
-    hand_color: Color = field(default_factory=lambda: COLORS["DARK_GRAY"])
+    rim_color: Color = field(default_factory=lambda: Color(0.42, 0.26, 0.16, 1))
+    face_color: Color = field(default_factory=lambda: Color(0.96, 0.93, 0.87, 1))
+    hand_color: Color = field(default_factory=lambda: Color(0.28, 0.22, 0.18, 1))
 
     parts: List[Entity] = field(init=False)
 
@@ -65,6 +65,6 @@ class WallClock(Group):
                 height=0.01,
                 segments=6,
                 transform=Transform.at(0, 0, front_z + 0.004, rx=90),
-                color=Color(0.78, 0.24, 0.2, 1),
+                color=Color(0.70, 0.40, 0.32, 1),
             ),
         ]

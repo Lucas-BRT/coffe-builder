@@ -10,8 +10,8 @@ class CafeChair(Group):
     seat_height: float = 0.45
     backrest_height: float = 0.4
     leg_thickness: float = 0.035
-    frame_color: Color = field(default_factory=lambda: Color(0.42, 0.22, 0.1, 1))
-    seat_color: Color = field(default_factory=lambda: Color(0.95, 0.35, 0.3, 1))
+    frame_color: Color = field(default_factory=lambda: Color(0.42, 0.26, 0.16, 1))
+    seat_color: Color = field(default_factory=lambda: Color(0.85, 0.55, 0.52, 1))
 
     parts: List[Entity] =field(init=False)
 

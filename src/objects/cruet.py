@@ -10,10 +10,10 @@ class Cruet(Group):
     mount = "surface"
     prop = True
 
-    tray_color: Color = field(default_factory=lambda: Color(0.45, 0.26, 0.13, 1))
-    metal_color: Color = field(default_factory=lambda: Color(0.72, 0.74, 0.78, 1))
-    oil_color: Color = field(default_factory=lambda: Color(0.84, 0.68, 0.22, 1))
-    vinegar_color: Color = field(default_factory=lambda: Color(0.46, 0.16, 0.15, 1))
+    tray_color: Color = field(default_factory=lambda: Color(0.42, 0.26, 0.16, 1))
+    metal_color: Color = field(default_factory=lambda: Color(0.74, 0.71, 0.66, 1))
+    oil_color: Color = field(default_factory=lambda: Color(0.84, 0.72, 0.38, 1))
+    vinegar_color: Color = field(default_factory=lambda: Color(0.56, 0.30, 0.26, 1))
 
     parts: List[Entity] = field(init=False)
 

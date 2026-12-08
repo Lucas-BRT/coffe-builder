@@ -8,10 +8,10 @@ from src.objects.components import Cylinder, Sphere
 @dataclass
 class Plant(Group):
     height: float = 0.85
-    pot_color: Color = field(default_factory=lambda: Color(0.74, 0.38, 0.22, 1))
-    soil_color: Color = field(default_factory=lambda: Color(0.24, 0.15, 0.09, 1))
-    stem_color: Color = field(default_factory=lambda: Color(0.38, 0.24, 0.13, 1))
-    leaf_color: Color = field(default_factory=lambda: Color(0.22, 0.55, 0.26, 1))
+    pot_color: Color = field(default_factory=lambda: Color(0.70, 0.40, 0.32, 1))
+    soil_color: Color = field(default_factory=lambda: Color(0.28, 0.20, 0.14, 1))
+    stem_color: Color = field(default_factory=lambda: Color(0.42, 0.28, 0.18, 1))
+    leaf_color: Color = field(default_factory=lambda: Color(0.45, 0.60, 0.43, 1))
 
     parts: List[Entity] = field(init=False)
 

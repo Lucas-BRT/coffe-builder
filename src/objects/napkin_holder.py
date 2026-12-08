@@ -13,8 +13,8 @@ class NapkinHolder(Group):
     width: float = 0.12
     height: float = 0.105
     depth: float = 0.065
-    holder_color: Color = field(default_factory=lambda: Color(0.7, 0.72, 0.76, 1))
-    napkin_color: Color = field(default_factory=lambda: Color(0.97, 0.96, 0.93, 1))
+    holder_color: Color = field(default_factory=lambda: Color(0.56, 0.40, 0.27, 1))
+    napkin_color: Color = field(default_factory=lambda: Color(0.96, 0.93, 0.87, 1))
 
     parts: List[Entity] = field(init=False)
 

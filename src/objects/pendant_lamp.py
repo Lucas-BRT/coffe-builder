@@ -13,11 +13,11 @@ class PendantLamp(Group):
     emits_light = True
 
     drop: float = 0.65
-    metal_color: Color = field(default_factory=lambda: COLORS["DARK_GRAY"])
-    dome_color: Color = field(default_factory=lambda: Color(0.24, 0.26, 0.29, 1))
-    shade_color: Color = field(default_factory=lambda: Color(0.98, 0.86, 0.52, 1))
-    off_shade_color: Color = field(default_factory=lambda: Color(0.45, 0.4, 0.28, 1))
-    light_color: Color = field(default_factory=lambda: Color(1.0, 0.85, 0.55, 1))
+    metal_color: Color = field(default_factory=lambda: Color(0.30, 0.24, 0.19, 1))
+    dome_color: Color = field(default_factory=lambda: Color(0.32, 0.52, 0.50, 1))
+    shade_color: Color = field(default_factory=lambda: Color(0.97, 0.87, 0.64, 1))
+    off_shade_color: Color = field(default_factory=lambda: Color(0.56, 0.49, 0.38, 1))
+    light_color: Color = field(default_factory=lambda: Color(1.0, 0.84, 0.58, 1))
     light_intensity: float = 0.35
     on: bool = True
 

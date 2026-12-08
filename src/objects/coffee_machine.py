@@ -13,9 +13,9 @@ class CoffeeMachine(Group):
     depth: float = 0.32
     height: float = 0.36
     body_color: Color = field(default_factory=lambda: Color(0.93, 0.88, 0.78, 1))
-    accent_color: Color = field(default_factory=lambda: COLORS["DARK_GRAY"])
-    knob_color: Color = field(default_factory=lambda: Color(0.78, 0.2, 0.18, 1))
-    tank_color: Color = field(default_factory=lambda: Color(0.6, 0.8, 0.95, 1))
+    accent_color: Color = field(default_factory=lambda: Color(0.28, 0.25, 0.23, 1))
+    knob_color: Color = field(default_factory=lambda: Color(0.70, 0.40, 0.32, 1))
+    tank_color: Color = field(default_factory=lambda: Color(0.72, 0.83, 0.88, 1))
 
     parts: List[Entity] = field(init=False)
 

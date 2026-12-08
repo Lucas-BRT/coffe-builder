@@ -25,8 +25,8 @@ class Chair(Group):
     seat_height: float = 0.45
     backrest_height: float = 0.4
     leg_thickness: float = 0.04
-    frame_color: Color = field(default_factory=lambda: COLORS["BROWN"])
-    seat_color: Color = field(default_factory=lambda: COLORS["LIGHT_BROWN"])
+    frame_color: Color = field(default_factory=lambda: Color(0.42, 0.26, 0.16, 1))
+    seat_color: Color = field(default_factory=lambda: Color(0.78, 0.66, 0.52, 1))
 
     # Redefine o campo do pai: a Chair monta as partes sozinha, então elas
     # não entram mais no __init__.

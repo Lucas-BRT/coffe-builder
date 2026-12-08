@@ -5,12 +5,12 @@ from src.objects import Color, Entity, Group, Transform, texturize
 from src.objects.components import Block
 
 BOOK_COLORS = (
-    Color(0.78, 0.24, 0.2, 1),
-    Color(0.2, 0.48, 0.72, 1),
-    Color(0.92, 0.72, 0.2, 1),
-    Color(0.26, 0.58, 0.36, 1),
-    Color(0.88, 0.84, 0.74, 1),
-    Color(0.62, 0.32, 0.52, 1),
+    Color(0.70, 0.40, 0.32, 1),
+    Color(0.45, 0.58, 0.72, 1),
+    Color(0.88, 0.74, 0.42, 1),
+    Color(0.55, 0.68, 0.52, 1),
+    Color(0.93, 0.87, 0.76, 1),
+    Color(0.32, 0.52, 0.50, 1),
 )
 
 
@@ -19,8 +19,8 @@ class Bookshelf(Group):
     width: float = 0.9
     height: float = 1.75
     depth: float = 0.32
-    wood_color: Color = field(default_factory=lambda: Color(0.45, 0.26, 0.13, 1))
-    back_color: Color = field(default_factory=lambda: Color(0.32, 0.18, 0.09, 1))
+    wood_color: Color = field(default_factory=lambda: Color(0.52, 0.35, 0.23, 1))
+    back_color: Color = field(default_factory=lambda: Color(0.40, 0.26, 0.17, 1))
 
     parts: List[Entity] = field(init=False)
 

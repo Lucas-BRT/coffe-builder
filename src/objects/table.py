@@ -28,8 +28,8 @@ class Table(Group):
     top_thickness: float = 0.04
     leg_thickness: float = 0.06
     leg_inset: float = 0.04
-    top_color: Color = field(default_factory=lambda: COLORS["LIGHT_BROWN"])
-    leg_color: Color = field(default_factory=lambda: COLORS["BROWN"])
+    top_color: Color = field(default_factory=lambda: Color(0.96, 0.93, 0.87, 1))
+    leg_color: Color = field(default_factory=lambda: Color(0.42, 0.26, 0.16, 1))
 
     # Redefine o campo do pai: a Table monta as partes sozinha, então elas
     # não entram mais no __init__.

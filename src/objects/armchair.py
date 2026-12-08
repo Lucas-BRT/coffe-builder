@@ -8,8 +8,8 @@ from src.objects.components import Block
 class Armchair(Group):
     width: float = 0.7
     depth: float = 0.65
-    frame_color: Color = field(default_factory=lambda: Color(0.42, 0.22, 0.1, 1))
-    fabric_color: Color = field(default_factory=lambda: Color(0.1, 0.6, 0.58, 1))
+    frame_color: Color = field(default_factory=lambda: Color(0.42, 0.26, 0.16, 1))
+    fabric_color: Color = field(default_factory=lambda: Color(0.32, 0.52, 0.50, 1))
 
     parts: List[Entity] = field(init=False)
 
