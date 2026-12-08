@@ -12,6 +12,7 @@ TEXTURES_DIR = ROOT_DIR / "assets" / "textures"
 
 # texturas feitas por scripts/gerar_texturas.py (as demais são arquivos do projeto)
 GENERATED_TEXTURES = (
+    "madeira.png",
     "reboco.png",
     "tecido.png",
     "madeira_clara.png",
