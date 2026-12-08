@@ -34,7 +34,7 @@ from src.events import (
 )
 from src.grid import Grid
 from src.npc import Crowd
-from src.objects import COLORS, Color, Entity, Group, Transform
+from src.objects import Color, Entity, Group, Transform
 from src.objects.components import Block
 from src.objects.cursor import CURSOR_GRID_STEP, Cursor
 from src.objects.door import Door

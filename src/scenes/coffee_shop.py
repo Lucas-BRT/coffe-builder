@@ -7,7 +7,7 @@ from typing import List, Optional
 import numpy as np
 from pyglm import glm
 
-from src.objects import COLORS, Color, Entity, Group, Mesh, Transform
+from src.objects import Color, Entity, Group, Mesh, Transform
 from src.objects.armchair import Armchair
 from src.objects.cafe_chair import CafeChair
 from src.objects.coffee_machine import CoffeeMachine
