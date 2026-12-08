@@ -82,6 +82,7 @@ class State:
         self.message_until = 0.0
         self.grid = Grid()
         self.grid_dirty = True
+        self.checklist: List[Tuple[bool, str]] = []
         self.crowd = Crowd()
         self.selected = 0
         # objeto sob o mouse, objeto escolhido e objeto sendo arrastado
@@ -109,11 +110,21 @@ class State:
         """Grade de ocupação, refeita só se o layout mudou desde a última vez"""
         if self.grid_dirty:
             self.grid.rebuild(self.scene.objects)
+            self.checklist = self.grid.checklist(self.scene.objects)
             self.grid_dirty = False
         return self.grid
 
     def hud_lines(self) -> List[str]:
         lines = [self.mode.value]
+        self.layout_grid()
+        ready = all(ok for ok, _ in self.checklist)
+        if self.mode is GameMode.BUILD and ready:
+            lines.append("CAFETERIA PRONTA")
+        elif self.mode is GameMode.BUILD:
+            lines.append("PARA ABRIR A CAFETERIA")
+            lines += [text for _, text in self.checklist]
+        elif not ready:
+            lines.append("CAFETERIA FECHADA")
         if self.scene.time_frozen:
             lines.append("HORA PAUSADA")
         if self.message and glfw.get_time() < self.message_until:
@@ -387,7 +398,14 @@ class State:
         self.isometric_camera.update_rotation(dt)
         if self.mode is not GameMode.BUILD:
             self.scene.update(dt)
-            self.crowd.update(dt, self.scene.objects, self.layout_grid(), self.scene.is_night)
+            grid = self.layout_grid()
+            self.crowd.update(
+                dt,
+                self.scene.objects,
+                grid,
+                self.scene.is_night,
+                all(ok for ok, _ in self.checklist),
+            )
         update_visibility = getattr(self.scene, "update_visibility", None)
         if update_visibility is not None:
             direction = None
@@ -537,11 +555,6 @@ class State:
 
     @handle_event.register
     def _(self, event: ChangeModeRequest) -> None:
-        if self.mode is GameMode.BUILD:
-            problem = self.layout_grid().check(self.scene.objects)
-            if problem:
-                self.show_message(problem)
-                return
         self.mode = self.mode.next()
         self.message = ""
         self.grid_dirty = True

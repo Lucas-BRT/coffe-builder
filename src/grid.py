@@ -120,17 +120,11 @@ class Grid:
         }
         return {c for c in near - cells if not self.is_blocked(*c)}
 
-    def check(self, objects: List[Entity]) -> Optional[str]:
-        """Por que a sala não pode abrir (sem acento, para o HUD), ou None"""
+    def checklist(self, objects: List[Entity]) -> List[Tuple[bool, str]]:
+        """Requisitos para abrir a cafeteria: (cumprido, texto sem acento para o HUD)"""
         doors = [o for o in objects if isinstance(o, Door)]
-        if not doors:
-            return "FALTA UMA PORTA"
         counters = list(find(objects, (Counter, LCounter)))
-        if not counters:
-            return "FALTA UM BALCAO"
         seats = list(find(objects, (Chair, CafeChair, Stool)))
-        if not seats:
-            return "FALTA UM ASSENTO"
         # tudo que a porta alcança forma uma região só: basta o balcão e um assento caírem nela
         todo = [self.cell(*self.door_outside(d)) for d in doors]
         reached = set(todo)
@@ -141,11 +135,16 @@ class Grid:
                 if cell not in reached and not self.is_blocked(*cell):
                     reached.add(cell)
                     todo.append(cell)
-        if not reached & self.around(counters):
-            return "SEM CAMINHO ATE O BALCAO"
-        if not reached & self.around(seats):
-            return "SEM CAMINHO ATE UM ASSENTO"
-        return None
+        to_counter = bool(counters) and bool(reached & self.around(counters))
+        to_seat = bool(seats) and bool(reached & self.around(seats))
+        rows = [
+            (bool(doors), "PORTA OK", "COLOQUE UMA PORTA"),
+            (bool(counters), "BALCAO OK", "COLOQUE UM BALCAO"),
+            (bool(seats), "ASSENTO OK", "COLOQUE UM ASSENTO"),
+            (to_counter, "CAMINHO ATE O BALCAO OK", "LIBERE O CAMINHO ATE O BALCAO"),
+            (to_seat, "CAMINHO ATE UM ASSENTO OK", "LIBERE O CAMINHO ATE UM ASSENTO"),
+        ]
+        return [(ok, done if ok else invite) for ok, done, invite in rows]
 
     def path(
         self, start: Tuple[float, float], goal: Tuple[float, float]

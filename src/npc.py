@@ -116,10 +116,12 @@ class Crowd:
         self.taken.clear()
         self.timer = 1.0
 
-    def update(self, dt: float, objects: List[Entity], grid: Grid, night: bool) -> None:
+    def update(
+        self, dt: float, objects: List[Entity], grid: Grid, night: bool, open_shop: bool
+    ) -> None:
         dt = min(dt, 0.1)
         self.timer -= dt
-        if self.timer <= 0 and len(self.customers) < MAX_CUSTOMERS:
+        if open_shop and self.timer <= 0 and len(self.customers) < MAX_CUSTOMERS:
             self._spawn(objects, grid)
             self.timer = random.uniform(*(NIGHT_INTERVAL if night else DAY_INTERVAL))
         for customer in list(self.customers):
