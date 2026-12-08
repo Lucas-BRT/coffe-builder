@@ -1,12 +1,15 @@
 from __future__ import annotations
 
+import math
 from ctypes import c_void_p
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable, List, Optional, Tuple
+from typing import Callable, Dict, List, Optional, Tuple
 
+import glfw
 import numpy as np
 from OpenGL.GL import *
+from pyglm import glm
 
 from src.objects import COLORS, Color, Entity
 from src.objects.armchair import Armchair
@@ -22,6 +25,7 @@ from src.objects.L_counter import LCounter
 from src.objects.menu import Menu
 from src.objects.round_table import RoundTable
 from src.objects.table import Table
+from src.texture import Texture
 
 SHADERS_DIR = Path(__file__).resolve().parent.parent / "shaders"
 
@@ -96,6 +100,7 @@ FONT = {
 }
 
 Rgb = Tuple[float, float, float]
+PreviewEntry = Tuple[Entity, glm.vec3, float, float]
 
 
 def _rect(
@@ -153,6 +158,7 @@ class Sidebar:
     row_height = 54
     row_gap = 8
     footer = 44
+    icon_size = 44
 
     def __init__(self) -> None:
         self.items = [
@@ -174,6 +180,7 @@ class Sidebar:
         self.scroll = 0.0
         self._last_height = 0
         self.dragging: Optional[SidebarItem] = None
+        self._previews: Dict[SidebarItem, PreviewEntry] = {}
         self.shader = self._create_program("sidebar.vert", "sidebar.frag")
         self.viewport_uniform = glGetUniformLocation(self.shader, "viewport_size")
         self.vao = int(glGenVertexArrays(1))
@@ -238,6 +245,137 @@ class Sidebar:
                 return item
         return None
 
+    def _preview_for(self, item: SidebarItem) -> Optional[PreviewEntry]:
+        entry = self._previews.get(item)
+        if entry is not None:
+            return entry
+        if item.create is not None:
+            entity = item.create()
+        elif item.coating is not None:
+            tex_name, color = item.coating
+            tex = Texture.load(tex_name) if tex_name else None
+            entity = Block(
+                width=0.8,
+                height=0.8,
+                depth=0.08,
+                color=color,
+                texture=tex,
+                uv_tile=0.8,
+            )
+        else:
+            return None
+
+        low, high = entity.bounds()
+        center = (low + high) * 0.5
+        hx = (high.x - low.x) * 0.5
+        hy = (high.y - low.y) * 0.5
+        hz = (high.z - low.z) * 0.5
+        elev = math.radians(24.0)
+        r_xz = math.hypot(hx, hz)
+        r_y = hy * math.cos(elev) + r_xz * math.sin(elev)
+        extent = max(r_xz, r_y, 0.01) * 1.12
+        r_sphere = max(math.sqrt(hx * hx + hy * hy + hz * hz), 0.01)
+        entry = (entity, center, extent, r_sphere)
+        self._previews[item] = entry
+        return entry
+
+    def _render_icons_3d(
+        self,
+        visible_rows: List[Tuple[SidebarItem, float]],
+        width: int,
+        height: int,
+        renderer,
+    ) -> None:
+        if not visible_rows:
+            return
+        window = renderer.state.window
+        scale_x = window.framebuffer_width / max(width, 1)
+        scale_y = window.framebuffer_height / max(height, 1)
+
+        prev_viewport = glGetIntegerv(GL_VIEWPORT)
+        prev_scissor = glGetIntegerv(GL_SCISSOR_BOX)
+        prev_scissor_test = bool(glIsEnabled(GL_SCISSOR_TEST))
+        prev_depth_test = bool(glIsEnabled(GL_DEPTH_TEST))
+        prev_program = int(glGetIntegerv(GL_CURRENT_PROGRAM))
+        prev_grid = renderer.grid_visible
+
+        glUseProgram(renderer.shader)
+        glEnable(GL_DEPTH_TEST)
+        glEnable(GL_SCISSOR_TEST)
+        renderer.grid_visible = False
+        glUniform1i(renderer.shadow_light_uniform_loc, -1)
+
+        angle = 0.55 + float(glfw.get_time()) * 0.9
+        elev = math.radians(24.0)
+        sin_e, cos_e = math.sin(elev), math.cos(elev)
+        icon_x = 13.0
+        size = float(self.icon_size)
+        band_top = float(self.row_top)
+        band_bottom = float(height - self.footer)
+
+        for item, top in visible_rows:
+            entry = self._preview_for(item)
+            if entry is None:
+                continue
+            icon_y = top + (self.row_height - size) * 0.5
+            vis_y0 = max(icon_y, band_top)
+            vis_y1 = min(icon_y + size, band_bottom)
+            if vis_y1 <= vis_y0:
+                continue
+
+            vx = round(icon_x * scale_x)
+            vy = round((height - (icon_y + size)) * scale_y)
+            vw = max(1, round(size * scale_x))
+            vh = max(1, round(size * scale_y))
+            sy = round((height - vis_y1) * scale_y)
+            sh = round((height - vis_y0) * scale_y) - sy
+            if sh <= 0:
+                continue
+
+            glViewport(vx, vy, vw, vh)
+            glScissor(vx, sy, vw, sh)
+            glClear(GL_DEPTH_BUFFER_BIT)
+
+            entity, center, extent, r_sphere = entry
+            dist = r_sphere * 3.0 + 1.0
+            eye = glm.vec3(0.0, sin_e * dist, cos_e * dist)
+            view = glm.lookAt(eye, glm.vec3(0.0), glm.vec3(0.0, 1.0, 0.0))
+            proj = glm.ortho(
+                -extent, extent, -extent, extent, 0.1, dist + r_sphere * 2.0 + 2.0
+            )
+            glUniformMatrix4fv(
+                renderer.view_uniform_loc, 1, GL_FALSE, glm.value_ptr(view)
+            )
+            glUniformMatrix4fv(
+                renderer.proj_uniform_loc, 1, GL_FALSE, glm.value_ptr(proj)
+            )
+            glUniform3f(renderer.camera_position_uniform_loc, eye.x, eye.y, eye.z)
+
+            parent = glm.rotate(glm.mat4(1.0), angle, glm.vec3(0.0, 1.0, 0.0))
+            parent = glm.translate(parent, -center)
+            entity.render(renderer, parent)
+
+        renderer.grid_visible = prev_grid
+        if not prev_scissor_test:
+            glDisable(GL_SCISSOR_TEST)
+        glScissor(
+            int(prev_scissor[0]),
+            int(prev_scissor[1]),
+            int(prev_scissor[2]),
+            int(prev_scissor[3]),
+        )
+        glViewport(
+            int(prev_viewport[0]),
+            int(prev_viewport[1]),
+            int(prev_viewport[2]),
+            int(prev_viewport[3]),
+        )
+        if prev_depth_test:
+            glEnable(GL_DEPTH_TEST)
+        else:
+            glDisable(GL_DEPTH_TEST)
+        glUseProgram(prev_program)
+
     def _draw_2d(self, vertices: List[float], width: int, height: int) -> None:
         if not vertices:
             return
@@ -261,43 +399,62 @@ class Sidebar:
         self, width: int, height: int, polygon_mode: int, renderer=None
     ) -> None:
         self._last_height = height
-        vertices: List[float] = []
+        bg_vertices: List[float] = []
         panel = (0.09, 0.10, 0.12)
 
-        _rect(vertices, 0, 0, self.width, height, panel)
-        _rect(vertices, self.width - 1, 0, 1, height, (0.24, 0.26, 0.29))
+        _rect(bg_vertices, 0, 0, self.width, height, panel)
+        _rect(bg_vertices, self.width - 1, 0, 1, height, (0.24, 0.26, 0.29))
+        visible_rows: List[Tuple[SidebarItem, float]] = []
         for index, item in enumerate(self._active_items()):
             top = self.row_top + index * (self.row_height + self.row_gap) - self.scroll
             if top + self.row_height < self.row_top or top > height - self.footer:
                 continue
+            visible_rows.append((item, top))
             selected = item is self.dragging
             _rect(
-                vertices,
+                bg_vertices,
                 10,
                 top,
                 self.width - 20,
                 self.row_height,
                 (0.20, 0.22, 0.25) if selected else (0.13, 0.15, 0.17),
             )
-            _rect(
-                vertices,
-                20,
-                top + 15,
-                24,
-                24,
-                (item.color.r, item.color.g, item.color.b),
-            )
-            label_scale = 3 if len(item.name) <= 9 else 2
+            icon_y = top + (self.row_height - self.icon_size) / 2
+            if renderer is None:
+                _rect(
+                    bg_vertices,
+                    13,
+                    icon_y,
+                    self.icon_size,
+                    self.icon_size,
+                    (item.color.r, item.color.g, item.color.b),
+                )
+            else:
+                _rect(
+                    bg_vertices,
+                    13,
+                    icon_y,
+                    self.icon_size,
+                    self.icon_size,
+                    (0.15, 0.17, 0.20) if selected else (0.10, 0.11, 0.13),
+                )
+            label_x = 64
+            label_scale = 2 if _text_width(item.name, 2) <= self.width - 12 - label_x else 1
             label_y = top + (self.row_height - 5 * label_scale) / 2
-            _text(vertices, item.name, 58, label_y, label_scale, (0.91, 0.92, 0.94))
+            _text(bg_vertices, item.name, label_x, label_y, label_scale, (0.91, 0.92, 0.94))
 
-        # cobre as linhas que passam por baixo das abas e do rodapé
-        _rect(vertices, 0, 0, self.width - 1, self.row_top, panel)
-        _rect(vertices, 0, height - self.footer, self.width - 1, self.footer, panel)
+        self._draw_2d(bg_vertices, width, height)
+        if renderer is not None:
+            self._render_icons_3d(visible_rows, width, height, renderer)
+
+        # cabeçalho e rodapé por cima do 2D e dos modelos 3D
+        overlay_vertices: List[float] = []
+        _rect(overlay_vertices, 0, 0, self.width - 1, self.row_top, panel)
+        _rect(overlay_vertices, 0, height - self.footer, self.width - 1, self.footer, panel)
         for category, bx, by, bw, bh in self._tab_rects():
             active = category == self.active_tab
             _rect(
-                vertices,
+                overlay_vertices,
                 bx,
                 by,
                 bw,
@@ -306,16 +463,16 @@ class Sidebar:
             )
             tx = bx + (bw - _text_width(category, 2)) // 2
             _text(
-                vertices,
+                overlay_vertices,
                 category,
                 tx,
                 by + (bh - 10) // 2,
                 2,
                 (0.95, 0.96, 0.98) if active else (0.60, 0.64, 0.69),
             )
-        _text(vertices, "DRAG TO WORLD", 18, height - 28, 2, (0.57, 0.61, 0.65))
+        _text(overlay_vertices, "DRAG TO WORLD", 18, height - 28, 2, (0.57, 0.61, 0.65))
 
-        self._draw_2d(vertices, width, height)
+        self._draw_2d(overlay_vertices, width, height)
         glPolygonMode(GL_FRONT_AND_BACK, polygon_mode)
 
     def render_hud(self, width: int, height: int, lines: List[str]) -> None:
