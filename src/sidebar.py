@@ -20,17 +20,25 @@ from src.objects.coffee_machine import CoffeeMachine
 from src.objects.coffee_table import CoffeeTable
 from src.objects.components import Block
 from src.objects.counter import Counter
+from src.objects.cruet import Cruet
 from src.objects.cup import Cup
 from src.objects.display_fridge import DisplayFridge
+from src.objects.door import Door
 from src.objects.floor_lamp import FloorLamp
 from src.objects.fridge import Fridge
 from src.objects.grinder import Grinder
 from src.objects.L_counter import LCounter
 from src.objects.menu import Menu
+from src.objects.napkin_holder import NapkinHolder
+from src.objects.painting import Painting
+from src.objects.pendant_lamp import PendantLamp
+from src.objects.plant import Plant
 from src.objects.round_table import RoundTable
 from src.objects.sofa import Sofa
 from src.objects.stool import Stool
 from src.objects.table import Table
+from src.objects.wall_clock import WallClock
+from src.objects.wall_lamp import WallLamp
 from src.texture import Texture
 
 SHADERS_DIR = Path(__file__).resolve().parent.parent / "shaders"
@@ -184,8 +192,16 @@ class Sidebar:
             SidebarItem("DISP FRIDGE", DisplayFridge, COLORS["CYAN"], "EQUIPAMENTOS"),
             SidebarItem("FRIDGE", Fridge, COLORS["LIGHT_GRAY"], "EQUIPAMENTOS"),
             SidebarItem("LAMP", FloorLamp, COLORS["YELLOW"], "ILUMINACAO"),
+            SidebarItem("PENDANT", PendantLamp, COLORS["YELLOW"], "ILUMINACAO"),
+            SidebarItem("WALL LAMP", WallLamp, COLORS["YELLOW"], "ILUMINACAO"),
             SidebarItem("MENU", Menu, COLORS["GREEN"], "DECORACAO"),
+            SidebarItem("PLANT", Plant, COLORS["GREEN"], "DECORACAO"),
+            SidebarItem("PAINTING", Painting, COLORS["ORANGE"], "DECORACAO"),
+            SidebarItem("CLOCK", WallClock, COLORS["CREAM"], "DECORACAO"),
             SidebarItem("CUP", Cup, COLORS["LIGHT_GRAY"], "MESA"),
+            SidebarItem("NAPKINS", NapkinHolder, COLORS["WHITE"], "MESA"),
+            SidebarItem("CRUET", Cruet, COLORS["YELLOW"], "MESA"),
+            SidebarItem("DOOR", Door, COLORS["BROWN"], "ESTRUTURA"),
             SidebarItem("BLOCK", Block.cube, COLORS["BLUE"], "ESTRUTURA"),
         ]
         self.active_tab: str = CATEGORIES[0]
