@@ -90,5 +90,8 @@ void main() {
             * light_colors[i] * attenuation * 3.0 * (1.0 - shadow);
     }
     vec3 ambient = base_color * vec3(0.3, 0.26, 0.22);
-    FragColor = vec4(ambient + direct, base.a);
+    // acima de 0.8 o brilho é comprimido em vez de estourar em branco (várias luminárias somadas)
+    vec3 color = ambient + direct;
+    vec3 knee = 0.8 + 0.2 * (1.0 - exp(-(color - 0.8) * 5.0));
+    FragColor = vec4(mix(color, knee, step(0.8, color)), base.a);
 }

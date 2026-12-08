@@ -18,7 +18,7 @@ from src.objects.person import Person
 from src.objects.stool import Stool
 
 SPEED = 0.9  # metros por segundo
-MAX_CUSTOMERS = 6
+MAX_CUSTOMERS = 10
 DAY_INTERVAL = (6.0, 10.0)
 NIGHT_INTERVAL = (14.0, 20.0)
 ORDER_TIME = (3.0, 5.0)

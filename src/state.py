@@ -402,6 +402,20 @@ class State:
         return boxes
 
     def update(self, dt: float = 0.0) -> None:
+        follow = getattr(self.scene, "follow_camera", None)
+        if follow is not None:
+            if isinstance(self.camera, PerspectiveCamera):
+                follow(self.camera.position.x, self.camera.position.z)
+            else:
+                window = self.window
+                center = self.isometric_camera.mouse_to_world(
+                    window.width / 2,
+                    window.height / 2,
+                    window.width,
+                    window.height,
+                    window.framebuffer_width / max(window.framebuffer_height, 1),
+                )
+                follow(center.x, center.z)
         audio.update(dt, self.mode is GameMode.BUILD, len(self.crowd.customers), MAX_CUSTOMERS)
         self.isometric_camera.update_rotation(dt)
         if self.mode is not GameMode.BUILD:

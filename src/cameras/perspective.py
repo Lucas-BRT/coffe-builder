@@ -10,7 +10,7 @@ class PerspectiveCamera(Camera):
 
     def __init__(
         self,
-        position: Tuple[float, float, float] = (0.9, 1.6, -1.2),
+        position: Tuple[float, float, float] = (3.0, 1.6, -3.6),
         yaw: float = 90,
         pitch: float = -20,
     ) -> None:
@@ -39,7 +39,7 @@ class PerspectiveCamera(Camera):
         return glm.lookAt(self.position, self.position + self.front, self.up)
 
     def projection_matrix(self, aspect: float) -> glm.mat4x4:
-        return glm.perspective(glm.radians(self.fov), aspect, 0.01, 100.0)
+        return glm.perspective(glm.radians(self.fov), aspect, 0.05, 100.0)
 
     def rotate(self, dx: float, dy: float) -> None:
         self.yaw += dx * self.sensitivity
