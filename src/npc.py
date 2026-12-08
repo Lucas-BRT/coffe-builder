@@ -10,10 +10,10 @@ from src.grid import Grid, find
 from src.objects import Color, Entity, Group, Transform
 from src.objects.cafe_chair import CafeChair
 from src.objects.chair import Chair
-from src.objects.components import Block, Sphere
 from src.objects.counter import Counter
 from src.objects.door import Door
 from src.objects.L_counter import LCounter
+from src.objects.person import Person
 from src.objects.stool import Stool
 
 SPEED = 0.9  # metros por segundo
@@ -23,15 +23,33 @@ NIGHT_INTERVAL = (14.0, 20.0)
 ORDER_TIME = (3.0, 5.0)
 SEATED_TIME = (15.0, 25.0)
 SWAY_DEGREES = 5.0
-SEATED_SQUASH = 0.7  # achata o cliente sentado para ele "dobrar" nos joelhos
 
-SKIN_COLOR = Color(0.95, 0.76, 0.6, 1)
+SKIN_COLORS = [
+    Color(0.95, 0.78, 0.65, 1),
+    Color(0.85, 0.65, 0.5, 1),
+    Color(0.65, 0.46, 0.34, 1),
+    Color(0.45, 0.31, 0.23, 1),
+]
 SHIRT_COLORS = [
-    Color(0.85, 0.25, 0.25, 1),
-    Color(0.25, 0.5, 0.85, 1),
-    Color(0.3, 0.7, 0.4, 1),
-    Color(0.9, 0.7, 0.2, 1),
-    Color(0.6, 0.35, 0.75, 1),
+    Color(0.85, 0.55, 0.52, 1),
+    Color(0.45, 0.58, 0.72, 1),
+    Color(0.88, 0.74, 0.42, 1),
+    Color(0.55, 0.68, 0.52, 1),
+    Color(0.32, 0.52, 0.5, 1),
+    Color(0.93, 0.87, 0.76, 1),
+]
+PANTS_COLORS = [
+    Color(0.38, 0.47, 0.6, 1),
+    Color(0.42, 0.26, 0.16, 1),
+    Color(0.45, 0.45, 0.42, 1),
+    Color(0.7, 0.62, 0.48, 1),
+]
+HAIR_COLORS = [
+    Color(0.15, 0.1, 0.08, 1),
+    Color(0.32, 0.2, 0.13, 1),
+    Color(0.6, 0.4, 0.2, 1),
+    Color(0.85, 0.7, 0.4, 1),
+    Color(0.6, 0.6, 0.6, 1),
 ]
 
 Point = Tuple[float, float]
@@ -48,7 +66,6 @@ class CustomerState(Enum):
 
 @dataclass
 class Customer(Group):
-    color: Color = field(default_factory=lambda: random.choice(SHIRT_COLORS))
     state: CustomerState = CustomerState.ENTERING
     path: List[Point] = field(default_factory=list)
     wait: float = 0.0
@@ -61,23 +78,12 @@ class Customer(Group):
 
     def __post_init__(self) -> None:
         self.selectable = False
-        body = Block(
-            width=0.34,
-            height=0.9,
-            depth=0.2,
-            transform=Transform.at(0, 0.45, 0),
-            color=self.color,
-            self_shadow_enabled=False,
+        self.pivot = Person(
+            shirt_color=random.choice(SHIRT_COLORS),
+            pants_color=random.choice(PANTS_COLORS),
+            hair_color=random.choice(HAIR_COLORS),
+            skin_color=random.choice(SKIN_COLORS),
         )
-        head = Sphere(
-            radius=0.13,
-            stacks=6,
-            sectors=8,
-            transform=Transform.at(0, 1.03, 0),
-            color=SKIN_COLOR,
-            self_shadow_enabled=False,
-        )
-        self.pivot = Group(parts=[body, head])
         self.parts = [self.pivot]
 
     def walk(self, dt: float) -> None:
@@ -218,14 +224,15 @@ class Crowd:
         c.transform = Transform(
             position=glm.vec3(seated),
             rotation=glm.dvec3(0, yaw, 0),
-            scale=glm.vec3(1, SEATED_SQUASH, 1),
         )
+        c.pivot.set_seated(True)
         c.state = CustomerState.SEATED
         c.wait = random.uniform(*SEATED_TIME)
 
     def _stand_up(self, c: Customer) -> None:
         self.taken.discard(id(c.seat))
         c.seat = None
+        c.pivot.set_seated(False)
         c.transform = Transform.at(c.stand[0], 0, c.stand[1])
 
 
