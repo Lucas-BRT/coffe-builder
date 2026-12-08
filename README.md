@@ -98,4 +98,4 @@ As texturas procedurais — refeitas em tons mais suaves (`madeira.png`, `madeir
 
 ## Sons
 
-O jogo traz música e som ambiente em loop, além de efeitos ao colocar, girar, apagar, revestir, ligar luminária e quando um cliente entra ou senta. Todos os sons são gerados proceduralmente por `scripts/gerar_sons.py` (`numpy` + `wave`) em `assets/sounds` e regerados automaticamente se faltarem. O `pygame` (`2.6.1`) é usado apenas para tocar os sons; sem dispositivo de áudio, o jogo segue normalmente no mudo.
+O jogo traz música e som ambiente em loop, além de efeitos ao colocar, girar, apagar, revestir, ligar luminária e quando um cliente entra ou senta. Todos os sons são gerados proceduralmente por `scripts/gerar_sons.py` (`numpy` + `wave`) em `assets/sounds` — script feito com ajuda de IA pelo mesmo motivo das texturas, para manter o repositório leve sem embutir arquivos de áudio — e regerados automaticamente se faltarem. O `pygame` (`2.6.1`) é usado apenas para tocar os sons; sem dispositivo de áudio, o jogo segue normalmente no mudo.
