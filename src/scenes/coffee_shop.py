@@ -9,6 +9,7 @@ from pyglm import glm
 
 from src.objects import Color, Entity, Group, Mesh, Transform
 from src.objects.armchair import Armchair
+from src.objects.building import Building
 from src.objects.bookshelf import Bookshelf
 from src.objects.cafe_chair import CafeChair
 from src.objects.chair import Chair
@@ -90,6 +91,28 @@ SEAT_COLORS = [
     Color(0.45, 0.58, 0.72, 1),  # jeans
     Color(0.88, 0.74, 0.42, 1),  # mostarda suave
     Color(0.55, 0.68, 0.52, 1),  # sálvia
+]
+
+
+def _c(r: float, g: float, b: float) -> Color:
+    return Color(r, g, b, 1)
+
+
+CREAM, ROSE, DENIM = _c(0.93, 0.87, 0.76), _c(0.85, 0.55, 0.52), _c(0.45, 0.58, 0.72)
+MUSTARD, SAGE, TEAL = _c(0.88, 0.74, 0.42), _c(0.55, 0.68, 0.52), _c(0.32, 0.52, 0.50)
+TERRACOTTA, WOOD = _c(0.70, 0.40, 0.32), _c(0.42, 0.26, 0.16)
+
+# (lado, posição ao longo do lado, campos do Building); lado como em _building
+BUILDING_SPECS = [
+    (0, -9.0, dict(width=5.0, depth=4.5, floors=2, wall_color=CREAM, roof_color=TERRACOTTA, roof="gable")),
+    (0, -2.0, dict(width=6.0, depth=4.0, floors=1, wall_color=ROSE, roof_color=WOOD, shop=True, awning_color=TEAL)),
+    (0, 6.0, dict(width=6.5, depth=5.0, floors=3, wall_color=DENIM, roof_color=WOOD)),
+    (1, -6.0, dict(width=5.5, depth=4.5, floors=2, wall_color=MUSTARD, roof_color=TERRACOTTA, roof="gable")),
+    (1, 2.0, dict(width=6.0, depth=4.0, floors=1, wall_color=SAGE, roof_color=WOOD, shop=True, awning_color=ROSE)),
+    (2, -6.0, dict(width=5.0, depth=4.5, floors=2, wall_color=CREAM, roof_color=WOOD, shop=True, awning_color=MUSTARD)),
+    (2, 3.0, dict(width=6.0, depth=5.0, floors=3, wall_color=ROSE, roof_color=TEAL)),
+    (3, -5.0, dict(width=6.0, depth=4.5, floors=2, wall_color=SAGE, roof_color=TERRACOTTA, roof="gable")),
+    (3, 4.0, dict(width=5.5, depth=4.0, floors=1, wall_color=DENIM, roof_color=WOOD, shop=True, awning_color=MUSTARD)),
 ]
 
 
@@ -261,8 +284,10 @@ class CoffeeShopScene(Scene):
         ground(walk, walk, 0, 0, -0.03, SIDEWALK_COLOR)
         ring(walk, street, -0.08, ASPHALT_COLOR)
         ring(street, street + 2 * BLOCK_WALK_WIDTH, -0.03, SIDEWALK_COLOR)
-        # prédios (Building) do outro lado da rua: a A13 posiciona em BUILDING_START
-        self.buildings: List[Entity] = []
+        # prédios do outro lado da rua, fora de self.objects: sem grade, seleção nem luz
+        self.buildings: List[Building] = [
+            self._building(side, along, **fields) for side, along, fields in BUILDING_SPECS
+        ]
 
         outer = ROOM_SIZE + 2 * WALL_THICKNESS
         reach = half + WALL_THICKNESS / 2
@@ -372,6 +397,21 @@ class CoffeeShopScene(Scene):
         self._night_applied = not self.is_night
         self._apply_time()
 
+    @staticmethod
+    def _building(side: int, along: float, **fields) -> Building:
+        """side: 0 = fundo (-z), 1 = direita (+x), 2 = frente (+z), 3 = esquerda (-x); sempre de frente para a sala"""
+        building = Building(**fields)
+        out = BUILDING_START + building.depth / 2
+        x, z = ((along, -out), (out, along), (along, out), (-out, along))[side]
+        building.transform = Transform.at(x, 0, z, ry=(0, -90, 180, 90)[side])
+        return building
+
+    def render(self, renderer) -> None:
+        super().render(renderer)
+        for building in self.buildings:
+            if id(building) not in self.hidden:
+                building.render(renderer)
+
     def update_visibility(self, direction: Optional[glm.vec3]) -> None:
         """
         Esconde o teto e as paredes que ficam entre a câmera e a sala (normal
@@ -381,6 +421,10 @@ class CoffeeShopScene(Scene):
         self.hidden.clear()
         if direction is None:
             return
+        # prédio do lado da câmera: está contra o sentido do olhar
+        self.hidden.update(
+            id(b) for b in self.buildings if glm.dot(b.transform.position, direction) < 0
+        )
         hidden = [w for w in [*self.walls, self.ceiling] if glm.dot(w.side, direction) > 0]
         self.hidden.update(id(w) for w in hidden)
         for obj in self.objects:
@@ -443,6 +487,8 @@ class CoffeeShopScene(Scene):
             for lamp in self._lamps(self.objects):
                 if lamp.on != self.is_night:
                     lamp.toggle()
+            for building in self.buildings:
+                building.set_lights(self.is_night)
 
     @classmethod
     def _lamps(cls, entities: List[Entity]):
