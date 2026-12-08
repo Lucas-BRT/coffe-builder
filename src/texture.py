@@ -11,7 +11,15 @@ ROOT_DIR = Path(__file__).resolve().parent.parent
 TEXTURES_DIR = ROOT_DIR / "assets" / "textures"
 
 # texturas feitas por scripts/gerar_texturas.py (as demais são arquivos do projeto)
-GENERATED_TEXTURES = ("reboco.png", "tecido.png", "madeira_clara.png", "marmore.png")
+GENERATED_TEXTURES = (
+    "reboco.png",
+    "tecido.png",
+    "madeira_clara.png",
+    "marmore.png",
+    "azulejo.png",
+    "porcelanato.png",
+    "papel_parede.png",
+)
 
 
 def ensure_textures() -> None:

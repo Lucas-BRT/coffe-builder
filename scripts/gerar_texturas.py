@@ -53,3 +53,21 @@ save("madeira_clara.png", 0.82 + 0.1 * rings + 0.1 * streaks)
 # mármore: quase branco, com veios largos e bem suaves (sem linhas marcadas)
 veins = np.abs(np.sin(TAU * (x * 1 + y * 2 + noise(4) * 1.2)))
 save("marmore.png", 0.97 - 0.05 * (1 - veins) ** 3 - 0.03 * noise(6) + 0.02 * noise(24))
+
+# azulejo: grade 6x6 com rejunte rebaixado e leve chanfro nas bordas
+tx, ty = (x * 6) % 1.0, (y * 6) % 1.0
+tile_edge = np.minimum(np.minimum(tx, 1 - tx), np.minimum(ty, 1 - ty))
+bevel = np.clip(tile_edge / 0.08, 0, 1) ** 0.5
+save("azulejo.png", 0.64 + 0.31 * bevel + 0.03 * noise(8))
+
+# porcelanato: placas grandes 2x2 com junta fina retificada e veios discretos
+px, py = (x * 2) % 1.0, (y * 2) % 1.0
+p_edge = np.minimum(np.minimum(px, 1 - px), np.minimum(py, 1 - py))
+joint = np.clip(p_edge / 0.025, 0, 1) ** 0.6
+p_veins = np.abs(np.sin(TAU * (x * 2 - y + noise(3) * 0.9)))
+save("porcelanato.png", 0.76 + 0.2 * joint - 0.05 * (1 - p_veins) ** 4 - 0.02 * noise(8))
+
+# papel de parede: listras verticais com treliça losangular fina
+stripes = 0.045 * np.tanh(4 * np.cos(TAU * x * 4))
+trellis = (1 - np.abs(np.sin(TAU * 4 * (x + y)))) ** 8 + (1 - np.abs(np.sin(TAU * 4 * (x - y)))) ** 8
+save("papel_parede.png", 0.87 + stripes - 0.09 * np.clip(trellis, 0, 1) + 0.02 * noise(20))
