@@ -6,10 +6,11 @@ from src.objects.components import Block
 
 @dataclass
 class Menu(Group):
+    mount = "wall"
+
     width: float = 1.4
     height: float = 0.75
     depth: float = 0.04
-    mount_height: float = 1.55
     frame_color: Color = field(default_factory=lambda: Color(0.42, 0.22, 0.1, 1))
     board_color: Color = field(default_factory=lambda: Color(0.13, 0.15, 0.14, 1))
     chalk_color: Color = field(default_factory=lambda: Color(0.95, 0.95, 0.88, 1))
@@ -26,11 +27,10 @@ class Menu(Group):
         if w <= 4 * t or h <= 4 * t:
             raise ValueError("MenuBoard is too small")
 
-        cy = self.mount_height
         inner_w, inner_h = w - 2 * t, h - 2 * t
 
         recess = 0.015
-        panel_front = d / 2 - recess
+        panel_front = d - recess
         chalk_z = panel_front + 0.002
 
         def chalk(x: float, y: float, line_w: float, line_h: float, color: Color) -> Block:
@@ -38,21 +38,17 @@ class Menu(Group):
                 width=line_w,
                 height=line_h,
                 depth=0.004,
-                transform=Transform.at(x, cy + y, chalk_z),
+                transform=Transform.at(x, y, chalk_z),
                 color=color,
             )
 
+        # origem na face de trás (z=0), crescendo para +Z
         parts: List[Entity] = [
-            #moldura
-            Block(width=w, height=t, depth=d, transform=Transform.at(0, cy+h/2 - t/2, 0), color=self.frame_color),
-            Block(width=w, height=t, depth=d, transform=Transform.at(0, cy+h/2 - t/2, 0), color=self.frame_color),
-            Block(width=t, height=inner_h, depth=d, transform=Transform.at(-w / 2 + t / 2, cy, 0), color=self.frame_color),
-            Block(width=t, height=inner_h, depth=d, transform=Transform.at(-w / 2 + t / 2, cy, 0), color=self.frame_color),
-
-            #lousa
-            Block(width=inner_w, height=inner_h, depth=d - recess, transform=Transform.at(0, cy, -recess / 2), color = self.board_color),
-
-            #titulo
+            Block(width=w, height=t, depth=d, transform=Transform.at(0, h / 2 - t / 2, d / 2), color=self.frame_color),
+            Block(width=w, height=t, depth=d, transform=Transform.at(0, -h / 2 + t / 2, d / 2), color=self.frame_color),
+            Block(width=t, height=inner_h, depth=d, transform=Transform.at(-w / 2 + t / 2, 0, d / 2), color=self.frame_color),
+            Block(width=t, height=inner_h, depth=d, transform=Transform.at(w / 2 - t / 2, 0, d / 2), color=self.frame_color),
+            Block(width=inner_w, height=inner_h, depth=panel_front, transform=Transform.at(0, 0, panel_front / 2), color=self.board_color),
             chalk(0, inner_h / 2 - 0.09, inner_w * 0.4, 0.05, self.title_color),
             chalk(0, inner_h / 2 - 0.15, inner_w * 0.55, 0.008, self.title_color),
         ]

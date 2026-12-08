@@ -3,7 +3,7 @@ from __future__ import annotations
 from ctypes import c_void_p
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable, Optional
+from typing import Callable, List, Optional, Tuple
 
 import numpy as np
 from OpenGL.GL import *
@@ -24,6 +24,23 @@ from src.objects.round_table import RoundTable
 from src.objects.table import Table
 
 SHADERS_DIR = Path(__file__).resolve().parent.parent / "shaders"
+
+CATEGORIES = (
+    "MOBILIA",
+    "EQUIPAMENTOS",
+    "ILUMINACAO",
+    "DECORACAO",
+    "MESA",
+    "REVESTIMENTOS",
+    "ESTRUTURA",
+)
+
+TAB_ROWS = (
+    ("MOBILIA", "EQUIPAMENTOS"),
+    ("ILUMINACAO", "DECORACAO"),
+    ("MESA", "REVESTIMENTOS"),
+    ("ESTRUTURA",),
+)
 
 FONT = {
     "A": ("010", "101", "111", "101", "101"),
@@ -52,39 +69,110 @@ FONT = {
     "X": ("101", "101", "010", "101", "101"),
     "Y": ("101", "101", "010", "010", "010"),
     "Z": ("111", "001", "010", "100", "111"),
+    "0": ("111", "101", "101", "101", "111"),
+    "1": ("010", "110", "010", "010", "111"),
+    "2": ("111", "001", "111", "100", "111"),
+    "3": ("111", "001", "111", "001", "111"),
+    "4": ("101", "101", "111", "001", "001"),
+    "5": ("111", "100", "111", "001", "111"),
+    "6": ("111", "100", "111", "101", "111"),
+    "7": ("111", "001", "010", "010", "010"),
+    "8": ("111", "101", "111", "101", "111"),
+    "9": ("111", "101", "111", "001", "111"),
+    ":": ("000", "010", "000", "010", "000"),
+    "-": ("000", "000", "111", "000", "000"),
+    "+": ("000", "010", "111", "010", "000"),
+    "=": ("000", "111", "000", "111", "000"),
+    "/": ("001", "001", "010", "100", "100"),
+    ".": ("000", "000", "000", "000", "010"),
+    ",": ("000", "000", "000", "010", "100"),
+    "(": ("010", "100", "100", "100", "010"),
+    ")": ("010", "001", "001", "001", "010"),
+    "[": ("110", "100", "100", "100", "110"),
+    "]": ("011", "001", "001", "001", "011"),
+    "%": ("101", "001", "010", "100", "101"),
+    "!": ("010", "010", "010", "000", "010"),
+    "?": ("111", "001", "011", "000", "010"),
 }
+
+Rgb = Tuple[float, float, float]
+
+
+def _rect(
+    vertices: List[float], x: float, y: float, w: float, h: float, color: Rgb
+) -> None:
+    r, g, b = color
+    for px, py in (
+        (x, y),
+        (x + w, y),
+        (x + w, y + h),
+        (x, y),
+        (x + w, y + h),
+        (x, y + h),
+    ):
+        vertices.extend((px, py, r, g, b))
+
+
+def _text(
+    vertices: List[float], value: str, x: float, y: float, scale: int, color: Rgb
+) -> None:
+    cursor_x = x
+    for char in value.upper():
+        glyph = FONT.get(char)
+        if glyph:
+            for row, bits in enumerate(glyph):
+                for column, bit in enumerate(bits):
+                    if bit == "1":
+                        _rect(
+                            vertices,
+                            cursor_x + column * scale,
+                            y + row * scale,
+                            scale,
+                            scale,
+                            color,
+                        )
+        cursor_x += 4 * scale
+
+
+def _text_width(value: str, scale: int) -> int:
+    return max(0, (4 * len(value) - 1) * scale)
 
 
 @dataclass(frozen=True)
 class SidebarItem:
     name: str
-    create: Callable[[], Entity]
+    create: Optional[Callable[[], Entity]]
     color: Color
+    category: str
+    coating: Optional[Tuple[Optional[str], Color]] = None
 
 
 class Sidebar:
     width = 180
-    row_top = 58
+    row_top = 98
     row_height = 54
     row_gap = 8
+    footer = 44
 
     def __init__(self) -> None:
         self.items = [
-            SidebarItem("CHAIR", Chair, COLORS["LIGHT_BROWN"]),
-            SidebarItem("TABLE", Table, COLORS["BROWN"]),
-            SidebarItem("COUNTER", Counter, COLORS["RED"]),
-            SidebarItem("BLOCK", Block.cube, COLORS["BLUE"]),
-            SidebarItem("CAFE CHAIR", CafeChair, COLORS["LIGHT_BROWN"]),
-            SidebarItem("ARMCHAIR", Armchair, COLORS["ORANGE"]),
-            SidebarItem("ROUND TBL", RoundTable, COLORS["BROWN"]),
-            SidebarItem("COFFEE TBL", CoffeeTable, COLORS["BROWN"]),
-            SidebarItem("L COUNTER", LCounter, COLORS["RED"]),
-            SidebarItem("ESPRESSO", CoffeeMachine, COLORS["DARK_GRAY"]),
-            SidebarItem("CUP", Cup, COLORS["LIGHT_GRAY"]),
-            SidebarItem("LAMP", FloorLamp, COLORS["YELLOW"]),
-            SidebarItem("MENU", Menu, COLORS["GREEN"]),
+            SidebarItem("CHAIR", Chair, COLORS["LIGHT_BROWN"], "MOBILIA"),
+            SidebarItem("CAFE CHAIR", CafeChair, COLORS["LIGHT_BROWN"], "MOBILIA"),
+            SidebarItem("ARMCHAIR", Armchair, COLORS["ORANGE"], "MOBILIA"),
+            SidebarItem("TABLE", Table, COLORS["BROWN"], "MOBILIA"),
+            SidebarItem("ROUND TBL", RoundTable, COLORS["BROWN"], "MOBILIA"),
+            SidebarItem("COFFEE TBL", CoffeeTable, COLORS["BROWN"], "MOBILIA"),
+            SidebarItem("COUNTER", Counter, COLORS["RED"], "MOBILIA"),
+            SidebarItem("L COUNTER", LCounter, COLORS["RED"], "MOBILIA"),
+            SidebarItem("ESPRESSO", CoffeeMachine, COLORS["DARK_GRAY"], "EQUIPAMENTOS"),
+            SidebarItem("LAMP", FloorLamp, COLORS["YELLOW"], "ILUMINACAO"),
+            SidebarItem("MENU", Menu, COLORS["GREEN"], "DECORACAO"),
+            SidebarItem("CUP", Cup, COLORS["LIGHT_GRAY"], "MESA"),
+            SidebarItem("BLOCK", Block.cube, COLORS["BLUE"], "ESTRUTURA"),
         ]
+        self.active_tab: str = CATEGORIES[0]
         self.scroll = 0.0
+        self._last_height = 0
         self.dragging: Optional[SidebarItem] = None
         self.shader = self._create_program("sidebar.vert", "sidebar.frag")
         self.viewport_uniform = glGetUniformLocation(self.shader, "viewport_size")
@@ -99,81 +187,63 @@ class Sidebar:
         glEnableVertexAttribArray(1)
         glBindVertexArray(0)
 
-    footer = 44
+    def _active_items(self) -> List[SidebarItem]:
+        return [item for item in self.items if item.category == self.active_tab]
+
+    def _tab_rects(self) -> List[Tuple[str, int, int, int, int]]:
+        rects: List[Tuple[str, int, int, int, int]] = []
+        margin = 6
+        gap = 4
+        tab_h = 18
+        total_w = self.width - 2 * margin
+        for row_idx, names in enumerate(TAB_ROWS):
+            y = 8 + row_idx * (tab_h + 3)
+            if len(names) == 1:
+                rects.append((names[0], margin, y, total_w, tab_h))
+            else:
+                w0 = _text_width(names[0], 2)
+                w1 = _text_width(names[1], 2)
+                extra = total_w - gap - w0 - w1
+                bw0 = w0 + extra // 2
+                bw1 = total_w - gap - bw0
+                rects.append((names[0], margin, y, bw0, tab_h))
+                rects.append((names[1], margin + bw0 + gap, y, bw1, tab_h))
+        return rects
+
+    def select_tab(self, x: float, y: float) -> bool:
+        if x < 0 or x >= self.width:
+            return False
+        for category, bx, by, bw, bh in self._tab_rects():
+            if bx <= x < bx + bw and by <= y < by + bh:
+                if category != self.active_tab:
+                    self.active_tab = category
+                    self.scroll = 0.0
+                return True
+        return False
 
     def scroll_by(self, amount: float, height: int) -> None:
         pitch = self.row_height + self.row_gap
         visible = height - self.row_top - self.footer
-        max_scroll = max(0, len(self.items) * pitch - visible)
-        self.scroll = min(max(self.scroll + amount, 0), max_scroll)
+        max_scroll = max(0, len(self._active_items()) * pitch - visible)
+        self.scroll = min(max(self.scroll + amount, 0.0), max_scroll)
 
     def item_at(self, x: float, y: float) -> Optional[SidebarItem]:
         if x < 0 or x >= self.width or y < self.row_top:
             return None
-        for index, item in enumerate(self.items):
+        if self._last_height and y >= self._last_height - self.footer:
+            return None
+        for index, item in enumerate(self._active_items()):
             top = self.row_top + index * (self.row_height + self.row_gap) - self.scroll
             if top <= y < top + self.row_height:
                 return item
         return None
 
-    def render(self, width: int, height: int, polygon_mode: int) -> None:
-        vertices = []
-
-        def rect(x: float, y: float, w: float, h: float, color) -> None:
-            r, g, b = color
-            for px, py in (
-                (x, y),
-                (x + w, y),
-                (x + w, y + h),
-                (x, y),
-                (x + w, y + h),
-                (x, y + h),
-            ):
-                vertices.extend((px, py, r, g, b))
-
-        def text(value: str, x: int, y: int, scale: int, color) -> None:
-            cursor_x = x
-            for char in value:
-                glyph = FONT.get(char)
-                if glyph:
-                    for row, bits in enumerate(glyph):
-                        for column, bit in enumerate(bits):
-                            if bit == "1":
-                                rect(
-                                    cursor_x + column * scale,
-                                    y + row * scale,
-                                    scale,
-                                    scale,
-                                    color,
-                                )
-                cursor_x += 4 * scale
-
-        rect(0, 0, self.width, height, (0.09, 0.10, 0.12))
-        rect(self.width - 1, 0, 1, height, (0.24, 0.26, 0.29))
-        for index, item in enumerate(self.items):
-            top = self.row_top + index * (self.row_height + self.row_gap) - self.scroll
-            if top + self.row_height < self.row_top or top > height - self.footer:
-                continue
-            selected = item is self.dragging
-            rect(
-                10,
-                top,
-                self.width - 20,
-                self.row_height,
-                (0.20, 0.22, 0.25)
-                if selected
-                else (0.13, 0.15, 0.17),
-            )
-            rect(20, top + 15, 24, 24, (item.color.r, item.color.g, item.color.b))
-            text(item.name, 58, top + 20, 3, (0.91, 0.92, 0.94))
-        # cobre as linhas que passam por baixo do título e do rodapé
-        panel = (0.09, 0.10, 0.12)
-        rect(0, 0, self.width - 1, self.row_top, panel)
-        rect(0, height - self.footer, self.width - 1, self.footer, panel)
-        text("OBJECTS", 20, 20, 3, (0.94, 0.95, 0.97))
-        text("DRAG TO WORLD", 18, height - 32, 2, (0.57, 0.61, 0.65))
-
+    def _draw_2d(self, vertices: List[float], width: int, height: int) -> None:
+        if not vertices:
+            return
         data = np.asarray(vertices, dtype=np.float32)
+        depth_enabled = bool(glIsEnabled(GL_DEPTH_TEST))
+        prev_poly = int(np.atleast_1d(glGetIntegerv(GL_POLYGON_MODE))[0])
         glDisable(GL_DEPTH_TEST)
         glPolygonMode(GL_FRONT_AND_BACK, GL_FILL)
         glUseProgram(self.shader)
@@ -183,8 +253,100 @@ class Sidebar:
         glBufferData(GL_ARRAY_BUFFER, data.nbytes, data, GL_DYNAMIC_DRAW)
         glDrawArrays(GL_TRIANGLES, 0, len(data) // 5)
         glBindVertexArray(0)
-        glEnable(GL_DEPTH_TEST)
+        glPolygonMode(GL_FRONT_AND_BACK, prev_poly)
+        if depth_enabled:
+            glEnable(GL_DEPTH_TEST)
+
+    def render(
+        self, width: int, height: int, polygon_mode: int, renderer=None
+    ) -> None:
+        self._last_height = height
+        vertices: List[float] = []
+        panel = (0.09, 0.10, 0.12)
+
+        _rect(vertices, 0, 0, self.width, height, panel)
+        _rect(vertices, self.width - 1, 0, 1, height, (0.24, 0.26, 0.29))
+        for index, item in enumerate(self._active_items()):
+            top = self.row_top + index * (self.row_height + self.row_gap) - self.scroll
+            if top + self.row_height < self.row_top or top > height - self.footer:
+                continue
+            selected = item is self.dragging
+            _rect(
+                vertices,
+                10,
+                top,
+                self.width - 20,
+                self.row_height,
+                (0.20, 0.22, 0.25) if selected else (0.13, 0.15, 0.17),
+            )
+            _rect(
+                vertices,
+                20,
+                top + 15,
+                24,
+                24,
+                (item.color.r, item.color.g, item.color.b),
+            )
+            label_scale = 3 if len(item.name) <= 9 else 2
+            label_y = top + (self.row_height - 5 * label_scale) / 2
+            _text(vertices, item.name, 58, label_y, label_scale, (0.91, 0.92, 0.94))
+
+        # cobre as linhas que passam por baixo das abas e do rodapé
+        _rect(vertices, 0, 0, self.width - 1, self.row_top, panel)
+        _rect(vertices, 0, height - self.footer, self.width - 1, self.footer, panel)
+        for category, bx, by, bw, bh in self._tab_rects():
+            active = category == self.active_tab
+            _rect(
+                vertices,
+                bx,
+                by,
+                bw,
+                bh,
+                (0.26, 0.30, 0.36) if active else (0.14, 0.16, 0.19),
+            )
+            tx = bx + (bw - _text_width(category, 2)) // 2
+            _text(
+                vertices,
+                category,
+                tx,
+                by + (bh - 10) // 2,
+                2,
+                (0.95, 0.96, 0.98) if active else (0.60, 0.64, 0.69),
+            )
+        _text(vertices, "DRAG TO WORLD", 18, height - 28, 2, (0.57, 0.61, 0.65))
+
+        self._draw_2d(vertices, width, height)
         glPolygonMode(GL_FRONT_AND_BACK, polygon_mode)
+
+    def render_hud(self, width: int, height: int, lines: List[str]) -> None:
+        if not lines:
+            return
+        scale = 2
+        line_h = 5 * scale
+        gap = 6
+        pad = 8
+        margin = 10
+        max_w = max(_text_width(line, scale) for line in lines)
+        if max_w <= 0:
+            return
+        box_w = max_w + 2 * pad
+        box_h = len(lines) * line_h + (len(lines) - 1) * gap + 2 * pad
+        box_x = width - margin - box_w
+        box_y = margin
+
+        vertices: List[float] = []
+        _rect(vertices, box_x - 1, box_y - 1, box_w + 2, box_h + 2, (0.24, 0.26, 0.29))
+        _rect(vertices, box_x, box_y, box_w, box_h, (0.09, 0.10, 0.12))
+        for i, line in enumerate(lines):
+            _text(
+                vertices,
+                line,
+                box_x + pad,
+                box_y + pad + i * (line_h + gap),
+                scale,
+                (0.91, 0.92, 0.94),
+            )
+        self._draw_2d(vertices, width, height)
 
     @staticmethod
     def _create_program(vertex_file: str, fragment_file: str) -> int:

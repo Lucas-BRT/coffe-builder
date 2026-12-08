@@ -137,7 +137,7 @@ class CoffeeShopScene(Scene):
         ]
         self.objects.append(counter)
         self.objects.append(FloorLamp(transform=Transform.at(-2.6, 0, 2.4)))
-        self.objects.append(Menu(transform=Transform.at(-1.2, 0, -half + 0.04 / 2)))
+        self.objects.append(Menu(transform=Transform.at(-1.2, 1.55, -half)))
 
         # 4 mesas em grade 2x2 na parte da frente da sala
         positions = [(x, z) for x in (-1.5, 1.5) for z in (-0.2, 1.9) if (x, z) != (1.5, 1.9)]

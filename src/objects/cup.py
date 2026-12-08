@@ -6,6 +6,7 @@ from src.objects.components import Block, Cylinder
 
 @dataclass
 class Cup(Group):
+    mount = "surface"
     prop = True
 
     radius: float = 0.04

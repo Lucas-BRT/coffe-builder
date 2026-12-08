@@ -6,6 +6,7 @@ from src.objects.components import Block, Cylinder
 
 @dataclass
 class CoffeeMachine(Group):
+    mount = "surface"
     prop = True
 
     width: float = 0.5

@@ -175,6 +175,7 @@ class Entity:
     """
 
     transform: Transform
+    mount: str = "floor"
     # estrutura da sala (chão, paredes, luz) não pode ser clicada nem movida
     selectable: bool = True
     # superfície: aceita props em cima (balcões, mesas). prop: pode ser apoiado
