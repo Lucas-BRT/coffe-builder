@@ -162,6 +162,8 @@ class Renderer:
         # Renderiza a cena que está carregada atualmente no estado
         # usando o renderizador atual
         self.state.scene.render(self)
+        for customer in self.state.crowd.customers:
+            customer.render(self)
         if self.state.mode is GameMode.BUILD:
             for box in self.state.highlights():
                 box.render(self)

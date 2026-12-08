@@ -32,6 +32,7 @@ from src.events import (
     UpdateZoomLevel,
 )
 from src.grid import Grid
+from src.npc import Crowd
 from src.objects import COLORS, Color, Entity, Group, Transform
 from src.objects.components import Block
 from src.objects.cursor import CURSOR_GRID_STEP, Cursor
@@ -86,6 +87,7 @@ class State:
         self.message_until = 0.0
         self.grid = Grid()
         self.grid_dirty = True
+        self.crowd = Crowd()
         self.selected = 0
         # objeto sob o mouse, objeto escolhido e objeto sendo arrastado
         self.hovered: Optional[Entity] = None
@@ -404,6 +406,7 @@ class State:
         self.isometric_camera.update_rotation(dt)
         if self.mode is not GameMode.BUILD:
             self.scene.update(dt)
+            self.crowd.update(dt, self.scene.objects, self.layout_grid(), self.scene.is_night)
         update_visibility = getattr(self.scene, "update_visibility", None)
         if update_visibility is not None:
             direction = None
@@ -557,6 +560,8 @@ class State:
         self.mode = self.mode.next()
         self.message = ""
         self.grid_dirty = True
+        if self.mode is GameMode.BUILD:
+            self.crowd.clear()
         print(f"change mode to: {self.mode}")
         # sai da edição: solta o que estava no arrasto e limpa a seleção
         self.grabbed = self.hovered = self.selected_entity = self.drop_surface = None

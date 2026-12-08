@@ -1,3 +1,4 @@
+import heapq
 from math import floor
 from typing import Iterator, List, Optional, Set, Tuple
 
@@ -13,17 +14,19 @@ from src.objects.stool import Stool
 from src.scenes.coffee_shop import ROOM_SIZE
 
 CELL = 0.25
+BODY_RADIUS = 0.15  # folga do corpo de um NPC ao andar
+STEPS = [(i, j) for i in (-1, 0, 1) for j in (-1, 0, 1) if i or j]
 MARGIN = 4  # células do lado de fora da sala, para chegar até a porta
 EPSILON = 1e-4
 
 
-def _find(entities, kinds, parent=None):
+def find(entities, kinds, parent=None):
     """(peça, matriz do pai) de cada Entity dos tipos pedidos, inclusive dentro de Groups"""
     for entity in entities:
         if isinstance(entity, kinds):
             yield entity, parent
         elif isinstance(entity, Group):
-            yield from _find(entity.parts, kinds, entity.world_matrix(parent))
+            yield from find(entity.parts, kinds, entity.world_matrix(parent))
 
 
 class Grid:
@@ -102,7 +105,7 @@ class Grid:
                 if outward * sign > self.half and lateral[0] <= along <= lateral[1]:
                     self.blocked[i][j] = False
 
-    def _around(self, entities: List[Tuple[Entity, object]]) -> Set[Tuple[int, int]]:
+    def around(self, entities: List[Tuple[Entity, object]]) -> Set[Tuple[int, int]]:
         """Células livres coladas (4 vizinhos) em alguma das peças"""
         cells = {
             cell
@@ -122,10 +125,10 @@ class Grid:
         doors = [o for o in objects if isinstance(o, Door)]
         if not doors:
             return "FALTA UMA PORTA"
-        counters = list(_find(objects, (Counter, LCounter)))
+        counters = list(find(objects, (Counter, LCounter)))
         if not counters:
             return "FALTA UM BALCAO"
-        seats = list(_find(objects, (Chair, CafeChair, Stool)))
+        seats = list(find(objects, (Chair, CafeChair, Stool)))
         if not seats:
             return "FALTA UM ASSENTO"
         # tudo que a porta alcança forma uma região só: basta o balcão e um assento caírem nela
@@ -138,10 +141,59 @@ class Grid:
                 if cell not in reached and not self.is_blocked(*cell):
                     reached.add(cell)
                     todo.append(cell)
-        if not reached & self._around(counters):
+        if not reached & self.around(counters):
             return "SEM CAMINHO ATE O BALCAO"
-        if not reached & self._around(seats):
+        if not reached & self.around(seats):
             return "SEM CAMINHO ATE UM ASSENTO"
+        return None
+
+    def path(
+        self, start: Tuple[float, float], goal: Tuple[float, float]
+    ) -> Optional[List[Tuple[float, float]]]:
+        """Caminho A* (centros das células, sem a de partida); tenta com folga, depois sem"""
+        for clearance in (True, False):
+            found = self._astar(self.cell(*start), self.cell(*goal), clearance)
+            if found is not None:
+                return found
+        return None
+
+    def _astar(
+        self, start: Tuple[int, int], goal: Tuple[int, int], clearance: bool
+    ) -> Optional[List[Tuple[float, float]]]:
+        def ok(cell: Tuple[int, int]) -> bool:
+            if self.is_blocked(*cell):
+                return False
+            return not clearance or cell in (start, goal) or self.free(*self.center(*cell), BODY_RADIUS)
+
+        def estimate(cell: Tuple[int, int]) -> float:
+            dx, dy = abs(cell[0] - goal[0]), abs(cell[1] - goal[1])
+            return max(dx, dy) + 0.414 * min(dx, dy)
+
+        if not ok(goal):
+            return None
+        cost = {start: 0.0}
+        came = {}
+        queue = [(estimate(start), start)]
+        while queue:
+            _, cell = heapq.heappop(queue)
+            if cell == goal:
+                path = []
+                while cell != start:
+                    path.append(self.center(*cell))
+                    cell = came[cell]
+                return path[::-1]
+            for di, dj in STEPS:
+                nxt = (cell[0] + di, cell[1] + dj)
+                if not ok(nxt):
+                    continue
+                # diagonal só se as duas laterais estão livres (não corta quinas)
+                if di and dj and not (ok((cell[0] + di, cell[1])) and ok((cell[0], cell[1] + dj))):
+                    continue
+                new = cost[cell] + (1.414 if di and dj else 1.0)
+                if new < cost.get(nxt, float("inf")):
+                    cost[nxt] = new
+                    came[nxt] = cell
+                    heapq.heappush(queue, (new + estimate(nxt), nxt))
         return None
 
     def free(self, x: float, z: float, radius: float) -> bool:
