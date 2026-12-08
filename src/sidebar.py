@@ -24,6 +24,7 @@ from src.objects.cruet import Cruet
 from src.objects.cup import Cup
 from src.objects.display_fridge import DisplayFridge
 from src.objects.door import Door
+from src.objects.window import Window
 from src.objects.floor_lamp import FloorLamp
 from src.objects.fridge import Fridge
 from src.objects.grinder import Grinder
@@ -246,6 +247,7 @@ class Sidebar:
                 ("reboco.png", Color(0.70, 0.40, 0.32, 1)),
             ),
             SidebarItem("PORTA", Door, COLORS["BROWN"], "ESTRUTURA"),
+            SidebarItem("JANELA", Window, COLORS["CREAM"], "ESTRUTURA"),
             SidebarItem("BLOCO", Block.cube, COLORS["BLUE"], "ESTRUTURA"),
         ]
         self.active_tab: str = CATEGORIES[0]

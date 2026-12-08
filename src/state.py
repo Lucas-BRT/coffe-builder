@@ -38,6 +38,7 @@ from src.objects import COLORS, Color, Entity, Group, Transform
 from src.objects.components import Block
 from src.objects.cursor import CURSOR_GRID_STEP, Cursor
 from src.objects.door import Door
+from src.objects.window import SILL_HEIGHT, Window as WallWindow
 from src.scenes import Scene
 from src.scenes.coffee_shop import ROOM_SIZE, WALL_HEIGHT, CoffeeShopScene, Wall
 from src.sidebar import Sidebar
@@ -109,6 +110,7 @@ class State:
     def layout_grid(self) -> Grid:
         """Grade de ocupação, refeita só se o layout mudou desde a última vez"""
         if self.grid_dirty:
+            self.scene.cut_walls()
             self.grid.rebuild(self.scene.objects)
             self.checklist = self.grid.checklist(self.scene.objects)
             self.grid_dirty = False
@@ -245,6 +247,8 @@ class State:
         shift = glm.vec3()
         if isinstance(obj, Door):
             shift.y = -low.y  # sempre apoiada no chão
+        elif isinstance(obj, WallWindow):
+            shift.y = SILL_HEIGHT - obj.get_y()
         else:
             shift.y = -low.y if low.y < 0 else min(WALL_HEIGHT - high.y, 0)
         shift[axis] = -half - low[axis] if low[axis] < -half else min(half - high[axis], 0)
@@ -261,6 +265,7 @@ class State:
             block.texture = None
         else:
             block.apply_texture(Texture.load(name), block.uv_tile or 1.5)
+        self.scene.cut_walls()
 
     def spawn_at(self, obj: Entity, x: float, y: float) -> None:
         """Cria o objeto sob o mouse, respeitando o mount"""

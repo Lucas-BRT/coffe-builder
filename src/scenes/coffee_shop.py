@@ -4,9 +4,10 @@ from dataclasses import dataclass, field
 from math import cos, pi, sin
 from typing import List, Optional
 
+import numpy as np
 from pyglm import glm
 
-from src.objects import COLORS, Color, Entity, Group, Transform
+from src.objects import COLORS, Color, Entity, Group, Mesh, Transform
 from src.objects.armchair import Armchair
 from src.objects.cafe_chair import CafeChair
 from src.objects.coffee_machine import CoffeeMachine
@@ -18,6 +19,7 @@ from src.objects.floor_lamp import FloorLamp
 from src.objects.L_counter import LCounter
 from src.objects.menu import Menu
 from src.objects.round_table import RoundTable
+from src.objects.window import SILL_HEIGHT, Window
 from src.scenes import Scene, mix
 from src.texture import Texture
 
@@ -92,6 +94,87 @@ def dining_set(x: float, z: float, seat_color: Color) -> Group:
 class Wall(Block):
     # normal apontando para dentro da sala
     side: glm.vec3 = field(default_factory=glm.vec3)
+    # com janelas, a parede é desenhada por estes blocos ao redor dos furos
+    pieces: List[Block] = field(default_factory=list)
+
+    def render(self, renderer, parent=None) -> None:
+        if not self.pieces:
+            super().render(renderer, parent)
+        for piece in self.pieces:
+            piece.render(renderer, parent)
+
+    def render_shadow(self, renderer, parent=None) -> None:
+        if not self.pieces:
+            super().render_shadow(renderer, parent)
+        for piece in self.pieces:
+            piece.render_shadow(renderer, parent)
+
+    def cut(self, windows: List[Window]) -> None:
+        """Refaz os blocos da parede com um furo para cada janela"""
+        for piece in self.pieces:
+            piece.mesh.delete()
+        self.pieces = []
+        if not windows:
+            return
+        along = 0 if self.side.z else 2
+        center = self.transform.position
+        length = self.width if self.side.z else self.depth
+        start, end = center[along] - length / 2, center[along] + length / 2
+        holes = sorted(
+            (
+                max(w.transform.position[along] - w.width / 2, start),
+                min(w.transform.position[along] + w.width / 2, end),
+                w.transform.position.y,
+                w.transform.position.y + w.height,
+            )
+            for w in windows
+        )
+
+        def piece(a0: float, a1: float, y0: float, y1: float) -> None:
+            if a1 - a0 < 1e-3 or y1 - y0 < 1e-3:
+                return
+            pos = glm.vec3(center)
+            pos[along], pos.y = (a0 + a1) / 2, (y0 + y1) / 2
+            self.pieces.append(
+                Block(
+                    width=a1 - a0 if self.side.z else self.width,
+                    height=y1 - y0,
+                    depth=self.depth if self.side.z else a1 - a0,
+                    transform=Transform.at(pos.x, pos.y, pos.z),
+                    color=self.color,
+                    texture=self.texture,
+                    uv_tile=self.uv_tile,
+                )
+            )
+            if self.uv_tile is not None:
+                self._continue_uvs(self.pieces[-1])
+
+        cursor = start
+        for a0, a1, y0, y1 in holes:
+            a0 = max(a0, cursor)
+            piece(cursor, a0, 0, WALL_HEIGHT)
+            piece(a0, a1, 0, y0)
+            piece(a0, a1, y1, WALL_HEIGHT)
+            cursor = max(cursor, a1)
+        piece(cursor, end, 0, WALL_HEIGHT)
+
+    def _continue_uvs(self, piece: Block) -> None:
+        """UV do bloco seguindo o da parede inteira, para o padrão não recomeçar em cada pedaço"""
+        wall_v = np.array(Block.build_vertices(self.width, self.height, self.depth))
+        wall_uv = np.array(Block.build_uvs(self.width, self.height, self.depth, self.uv_tile))
+        vertices = Block.build_vertices(piece.width, piece.height, piece.depth)
+        local_v = np.array(vertices)
+        offset = np.array(piece.transform.position - self.transform.position)
+        uvs = []
+        # cada face tem 6 vértices e um mapeamento linear posição -> uv
+        for f in range(0, len(wall_v), 6):
+            ones = np.ones((6, 1))
+            face = np.hstack([wall_v[f : f + 6], ones])
+            coef = np.linalg.lstsq(face, wall_uv[f : f + 6], rcond=None)[0]
+            moved = np.hstack([local_v[f : f + 6] + offset, ones])
+            uvs += [glm.vec2(*uv) for uv in moved @ coef]
+        piece.mesh.delete()
+        piece.mesh = Mesh.from_vertices(vertices, glm.array(uvs))
 
 
 class CoffeeShopScene(Scene):
@@ -187,6 +270,8 @@ class CoffeeShopScene(Scene):
         self.objects.append(FloorLamp(transform=Transform.at(-2.6, 0, 2.4)))
         self.objects.append(Menu(transform=Transform.at(-1.2, 1.55, -half)))
         self.objects.append(Door(transform=Transform.at(2.2, 0, -half)))
+        self.objects.append(Window(transform=Transform.at(0.6, SILL_HEIGHT, -half)))
+        self.objects.append(Window(transform=Transform.at(-half, SILL_HEIGHT, 1.0, ry=90)))
 
         # 4 mesas em grade 2x2 na parte da frente da sala
         positions = [(x, z) for x in (-1.5, 1.5) for z in (-0.2, 1.9) if (x, z) != (1.5, 1.9)]
@@ -216,11 +301,18 @@ class CoffeeShopScene(Scene):
         for obj in self.objects:
             if getattr(obj, "mount", "floor") != "wall":
                 continue
-            # a parede mais próxima do objeto é a que ele está encostado
-            p = obj.transform.position
-            nearest = min(self.walls, key=lambda w: glm.dot(w.side, p) + ROOM_SIZE / 2)
-            if id(nearest) in self.hidden:
+            if id(self.wall_of(obj)) in self.hidden:
                 self.hidden.add(id(obj))
+
+    def wall_of(self, obj: Entity) -> Wall:
+        """A parede mais próxima do objeto é a que ele está encostado"""
+        p = obj.transform.position
+        return min(self.walls, key=lambda w: glm.dot(w.side, p) + ROOM_SIZE / 2)
+
+    def cut_walls(self) -> None:
+        windows = [o for o in self.objects if isinstance(o, Window)]
+        for wall in self.walls:
+            wall.cut([w for w in windows if self.wall_of(w) is wall])
 
     @property
     def is_night(self) -> bool:
