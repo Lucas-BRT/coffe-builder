@@ -6,6 +6,7 @@ from typing import List, Optional, Set, Tuple
 
 from pyglm import glm
 
+from src import audio
 from src.grid import Grid, find
 from src.objects import Color, Entity, Group, Transform
 from src.objects.cafe_chair import CafeChair
@@ -146,6 +147,7 @@ class Crowd:
         customer = Customer(transform=Transform.at(x, 0, z))
         customer.path = path
         self.customers.append(customer)
+        audio.play("sino")
 
     def _step(self, c: Customer, dt: float, objects: List[Entity], grid: Grid) -> None:
         if c.state is CustomerState.SEATED or c.state is CustomerState.ORDERING:
@@ -226,6 +228,7 @@ class Crowd:
             rotation=glm.dvec3(0, yaw, 0),
         )
         c.pivot.set_seated(True)
+        audio.play("xicara")
         c.state = CustomerState.SEATED
         c.wait = random.uniform(*SEATED_TIME)
 

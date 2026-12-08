@@ -9,6 +9,7 @@ import glfw
 from OpenGL.GL import *
 from pyglm import glm
 
+from src import audio
 from src.cameras import CameraType
 from src.cameras.isometric import IsometricCamera, IsometricRotationDirection
 from src.cameras.perspective import PerspectiveCamera
@@ -33,7 +34,7 @@ from src.events import (
     UpdateZoomLevel,
 )
 from src.grid import Grid
-from src.npc import Crowd
+from src.npc import MAX_CUSTOMERS, Crowd
 from src.objects import Color, Entity, Group, Transform
 from src.objects.components import Block
 from src.objects.cursor import CURSOR_GRID_STEP, Cursor
@@ -266,6 +267,7 @@ class State:
         else:
             block.apply_texture(Texture.load(name), block.uv_tile or 1.5)
         self.scene.cut_walls()
+        audio.play("revestir")
 
     def spawn_at(self, obj: Entity, x: float, y: float) -> None:
         """Cria o objeto sob o mouse, respeitando o mount"""
@@ -400,6 +402,7 @@ class State:
         return boxes
 
     def update(self, dt: float = 0.0) -> None:
+        audio.update(dt, self.mode is GameMode.BUILD, len(self.crowd.customers), MAX_CUSTOMERS)
         self.isometric_camera.update_rotation(dt)
         if self.mode is not GameMode.BUILD:
             self.scene.update(dt)
@@ -456,6 +459,7 @@ class State:
         self.grid_dirty = True
         self.scene.objects.append(event.object)
         self.selected_entity = event.object
+        audio.play("colocar")
         print(f"spawed object {event.object}")
 
     @handle_event.register
@@ -470,6 +474,7 @@ class State:
         parent = located[0]
         (self.scene.objects if parent is None else parent.parts).remove(obj)
         self.selected_entity = self.grabbed = self.hovered = None
+        audio.play("apagar")
         print(f"removed object: {obj}")
 
     @handle_event.register
@@ -511,6 +516,8 @@ class State:
     def _(self, event: ReleaseObject) -> None:
         obj, self.grabbed = self.grabbed, None
         self.grid_dirty = True
+        if obj is not None:
+            audio.play("colocar")
         surface, self.drop_surface = self.drop_surface, None
         if obj is None or surface is None:
             return
@@ -531,6 +538,7 @@ class State:
         toggle = getattr(self.selected_entity, "toggle", None)
         if toggle is not None:
             toggle()
+            audio.play("interruptor")
 
     @handle_event.register
     def _(self, event: RotateSelectedObject) -> None:
@@ -541,6 +549,7 @@ class State:
         if obj is not None and obj.mount != "wall":
             rotation = obj.transform.rotation
             obj.rotate_to(rotation.x, (rotation.y + event.degrees) % 360, rotation.z)
+            audio.play("girar")
 
     @handle_event.register
     def _(self, event: SelectNextObject) -> None:
