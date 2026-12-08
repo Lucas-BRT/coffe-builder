@@ -110,15 +110,17 @@ def _rect(
     vertices: List[float], x: float, y: float, w: float, h: float, color: Rgb
 ) -> None:
     r, g, b = color
-    for px, py in (
-        (x, y),
-        (x + w, y),
-        (x + w, y + h),
-        (x, y),
-        (x + w, y + h),
-        (x, y + h),
-    ):
-        vertices.extend((px, py, r, g, b))
+    x1, y1 = x + w, y + h
+    vertices.extend(
+        (
+            x, y, r, g, b,
+            x1, y, r, g, b,
+            x1, y1, r, g, b,
+            x, y, r, g, b,
+            x1, y1, r, g, b,
+            x, y1, r, g, b,
+        )
+    )
 
 
 def _text(
@@ -255,6 +257,9 @@ class Sidebar:
         self._last_height = 0
         self.dragging: Optional[SidebarItem] = None
         self._previews: Dict[SidebarItem, PreviewEntry] = {}
+        self._bg_cache: Optional[Tuple[tuple, np.ndarray, List[Tuple[SidebarItem, float]]]] = None
+        self._overlay_cache: Optional[Tuple[tuple, np.ndarray]] = None
+        self._hud_cache: Optional[Tuple[tuple, np.ndarray]] = None
         self.shader = self._create_program("sidebar.vert", "sidebar.frag")
         self.viewport_uniform = glGetUniformLocation(self.shader, "viewport_size")
         self.vao = int(glGenVertexArrays(1))
@@ -368,6 +373,7 @@ class Sidebar:
 
         grid_visible = renderer.grid_visible
         glUseProgram(renderer.shader)
+        renderer._reset_draw_state()
         glEnable(GL_DEPTH_TEST)
         glEnable(GL_SCISSOR_TEST)
         renderer.grid_visible = False
@@ -432,11 +438,20 @@ class Sidebar:
         glDisable(GL_SCISSOR_TEST)
         glViewport(0, 0, window.framebuffer_width, window.framebuffer_height)
 
-    def _draw_2d(self, vertices: List[float], width: int, height: int) -> None:
-        if not vertices:
+    def _draw_2d(
+        self,
+        vertices,
+        width: int,
+        height: int,
+        restore_polygon_mode: int = GL_FILL,
+    ) -> None:
+        if len(vertices) == 0:
             return
-        data = np.asarray(vertices, dtype=np.float32)
-        prev_poly = int(np.atleast_1d(glGetIntegerv(GL_POLYGON_MODE))[0])
+        data = (
+            vertices
+            if isinstance(vertices, np.ndarray)
+            else np.asarray(vertices, dtype=np.float32)
+        )
         glDisable(GL_DEPTH_TEST)
         glPolygonMode(GL_FRONT_AND_BACK, GL_FILL)
         glUseProgram(self.shader)
@@ -446,10 +461,17 @@ class Sidebar:
         glBufferData(GL_ARRAY_BUFFER, data.nbytes, data, GL_DYNAMIC_DRAW)
         glDrawArrays(GL_TRIANGLES, 0, len(data) // 5)
         glBindVertexArray(0)
-        glPolygonMode(GL_FRONT_AND_BACK, prev_poly)
+        glPolygonMode(GL_FRONT_AND_BACK, restore_polygon_mode)
         glEnable(GL_DEPTH_TEST)
 
-    def render_sky(self, width: int, height: int, top: Color, bottom: Color) -> None:
+    def render_sky(
+        self,
+        width: int,
+        height: int,
+        top: Color,
+        bottom: Color,
+        polygon_mode: int = GL_FILL,
+    ) -> None:
         if width <= 0 or height <= 0:
             return
         w, h = float(width), float(height)
@@ -463,119 +485,141 @@ class Sidebar:
             w, h, br, bg, bb,
             0.0, h, br, bg, bb,
         ]
-        self._draw_2d(vertices, width, height)
+        self._draw_2d(vertices, width, height, polygon_mode)
 
     def render(
         self, width: int, height: int, polygon_mode: int, renderer=None
     ) -> None:
         self._last_height = height
-        bg_vertices: List[float] = []
-
-        _rect(bg_vertices, 0, 0, self.width, height, PANEL_BG)
-        _rect(bg_vertices, self.width - 1, 0, 1, height, BORDER_COLOR)
-        visible_rows: List[Tuple[SidebarItem, float]] = []
-        for index, item in enumerate(self._active_items()):
-            top = self.row_top + index * (self.row_height + self.row_gap) - self.scroll
-            if top + self.row_height < self.row_top or top > height - self.footer:
-                continue
-            visible_rows.append((item, top))
-            selected = item is self.dragging
-            _rect(
-                bg_vertices,
-                10,
-                top,
-                self.width - 20,
-                self.row_height,
-                ROW_SELECTED_BG if selected else ROW_BG,
-            )
-            icon_y = top + (self.row_height - self.icon_size) / 2
-            if renderer is None:
+        bg_key = (width, height, self.active_tab, self.scroll, id(self.dragging), renderer is not None)
+        if self._bg_cache is not None and self._bg_cache[0] == bg_key:
+            _, bg_data, visible_rows = self._bg_cache
+        else:
+            bg_vertices: List[float] = []
+            _rect(bg_vertices, 0, 0, self.width, height, PANEL_BG)
+            _rect(bg_vertices, self.width - 1, 0, 1, height, BORDER_COLOR)
+            visible_rows = []
+            for index, item in enumerate(self._active_items()):
+                top = self.row_top + index * (self.row_height + self.row_gap) - self.scroll
+                if top + self.row_height < self.row_top or top > height - self.footer:
+                    continue
+                visible_rows.append((item, top))
+                selected = item is self.dragging
                 _rect(
                     bg_vertices,
-                    13,
-                    icon_y,
-                    self.icon_size,
-                    self.icon_size,
-                    (item.color.r, item.color.g, item.color.b),
+                    10,
+                    top,
+                    self.width - 20,
+                    self.row_height,
+                    ROW_SELECTED_BG if selected else ROW_BG,
                 )
-            else:
-                _rect(
-                    bg_vertices,
-                    13,
-                    icon_y,
-                    self.icon_size,
-                    self.icon_size,
-                    ICON_SELECTED_BG if selected else ICON_BG,
-                )
-            label_x = 64
-            label_scale = 2 if _text_width(item.name, 2) <= self.width - 12 - label_x else 1
-            label_y = top + (self.row_height - 5 * label_scale) / 2
-            _text(bg_vertices, item.name, label_x, label_y, label_scale, TEXT_CREAM)
+                icon_y = top + (self.row_height - self.icon_size) / 2
+                if renderer is None:
+                    _rect(
+                        bg_vertices,
+                        13,
+                        icon_y,
+                        self.icon_size,
+                        self.icon_size,
+                        (item.color.r, item.color.g, item.color.b),
+                    )
+                else:
+                    _rect(
+                        bg_vertices,
+                        13,
+                        icon_y,
+                        self.icon_size,
+                        self.icon_size,
+                        ICON_SELECTED_BG if selected else ICON_BG,
+                    )
+                label_x = 64
+                label_scale = 2 if _text_width(item.name, 2) <= self.width - 12 - label_x else 1
+                label_y = top + (self.row_height - 5 * label_scale) / 2
+                _text(bg_vertices, item.name, label_x, label_y, label_scale, TEXT_CREAM)
+            bg_data = np.asarray(bg_vertices, dtype=np.float32)
+            self._bg_cache = (bg_key, bg_data, visible_rows)
 
-        self._draw_2d(bg_vertices, width, height)
+        self._draw_2d(bg_data, width, height, polygon_mode)
         if renderer is not None:
             self._render_icons_3d(visible_rows, width, height, renderer)
 
         # cabeçalho e rodapé por cima do 2D e dos modelos 3D
-        overlay_vertices: List[float] = []
-        _rect(overlay_vertices, 0, 0, self.width - 1, self.row_top, PANEL_BG)
-        _rect(overlay_vertices, 0, height - self.footer, self.width - 1, self.footer, PANEL_BG)
-        for category, bx, by, bw, bh in self._tab_rects():
-            active = category == self.active_tab
-            _rect(
-                overlay_vertices,
-                bx,
-                by,
-                bw,
-                bh,
-                TAB_ACTIVE_BG if active else TAB_BG,
-            )
-            tx = bx + (bw - _text_width(category, 2)) // 2
-            _text(
-                overlay_vertices,
-                category,
-                tx,
-                by + (bh - 10) // 2,
-                2,
-                TEXT_DARK if active else TEXT_MUTED,
-            )
-        footer_text = "ARRASTE PARA A SALA"
-        footer_scale = 2 if _text_width(footer_text, 2) <= self.width - 12 else 1
-        footer_x = (self.width - _text_width(footer_text, footer_scale)) // 2
-        _text(overlay_vertices, footer_text, footer_x, height - 28, footer_scale, TEXT_MUTED)
+        overlay_key = (width, height, self.active_tab)
+        if self._overlay_cache is not None and self._overlay_cache[0] == overlay_key:
+            overlay_data = self._overlay_cache[1]
+        else:
+            overlay_vertices: List[float] = []
+            _rect(overlay_vertices, 0, 0, self.width - 1, self.row_top, PANEL_BG)
+            _rect(overlay_vertices, 0, height - self.footer, self.width - 1, self.footer, PANEL_BG)
+            for category, bx, by, bw, bh in self._tab_rects():
+                active = category == self.active_tab
+                _rect(
+                    overlay_vertices,
+                    bx,
+                    by,
+                    bw,
+                    bh,
+                    TAB_ACTIVE_BG if active else TAB_BG,
+                )
+                tx = bx + (bw - _text_width(category, 2)) // 2
+                _text(
+                    overlay_vertices,
+                    category,
+                    tx,
+                    by + (bh - 10) // 2,
+                    2,
+                    TEXT_DARK if active else TEXT_MUTED,
+                )
+            footer_text = "ARRASTE PARA A SALA"
+            footer_scale = 2 if _text_width(footer_text, 2) <= self.width - 12 else 1
+            footer_x = (self.width - _text_width(footer_text, footer_scale)) // 2
+            _text(overlay_vertices, footer_text, footer_x, height - 28, footer_scale, TEXT_MUTED)
+            overlay_data = np.asarray(overlay_vertices, dtype=np.float32)
+            self._overlay_cache = (overlay_key, overlay_data)
 
-        self._draw_2d(overlay_vertices, width, height)
-        glPolygonMode(GL_FRONT_AND_BACK, polygon_mode)
+        self._draw_2d(overlay_data, width, height, polygon_mode)
 
-    def render_hud(self, width: int, height: int, lines: List[str]) -> None:
+    def render_hud(
+        self,
+        width: int,
+        height: int,
+        lines: List[str],
+        polygon_mode: int = GL_FILL,
+    ) -> None:
         if not lines:
             return
-        scale = 2
-        line_h = 5 * scale
-        gap = 6
-        pad = 8
-        margin = 10
-        max_w = max(_text_width(line, scale) for line in lines)
-        if max_w <= 0:
-            return
-        box_w = max_w + 2 * pad
-        box_h = len(lines) * line_h + (len(lines) - 1) * gap + 2 * pad
-        box_x = width - margin - box_w
-        box_y = margin
+        hud_key = (width, height, tuple(lines))
+        if self._hud_cache is not None and self._hud_cache[0] == hud_key:
+            hud_data = self._hud_cache[1]
+        else:
+            scale = 2
+            line_h = 5 * scale
+            gap = 6
+            pad = 8
+            margin = 10
+            max_w = max(_text_width(line, scale) for line in lines)
+            if max_w <= 0:
+                return
+            box_w = max_w + 2 * pad
+            box_h = len(lines) * line_h + (len(lines) - 1) * gap + 2 * pad
+            box_x = width - margin - box_w
+            box_y = margin
 
-        vertices: List[float] = []
-        _rect(vertices, box_x - 1, box_y - 1, box_w + 2, box_h + 2, BORDER_COLOR)
-        _rect(vertices, box_x, box_y, box_w, box_h, PANEL_BG)
-        for i, line in enumerate(lines):
-            _text(
-                vertices,
-                line,
-                box_x + pad,
-                box_y + pad + i * (line_h + gap),
-                scale,
-                TEXT_CREAM,
-            )
-        self._draw_2d(vertices, width, height)
+            vertices: List[float] = []
+            _rect(vertices, box_x - 1, box_y - 1, box_w + 2, box_h + 2, BORDER_COLOR)
+            _rect(vertices, box_x, box_y, box_w, box_h, PANEL_BG)
+            for i, line in enumerate(lines):
+                _text(
+                    vertices,
+                    line,
+                    box_x + pad,
+                    box_y + pad + i * (line_h + gap),
+                    scale,
+                    TEXT_CREAM,
+                )
+            hud_data = np.asarray(vertices, dtype=np.float32)
+            self._hud_cache = (hud_key, hud_data)
+        self._draw_2d(hud_data, width, height, polygon_mode)
 
     @staticmethod
     def _create_program(vertex_file: str, fragment_file: str) -> int:

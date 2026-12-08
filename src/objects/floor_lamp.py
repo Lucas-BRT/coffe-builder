@@ -10,6 +10,7 @@ from src.objects.components import Cylinder
 class FloorLamp(Group):
     # a Scene procura Entities com emits_light para montar a lista de luzes
     emits_light = True
+    self_shadow_enabled = False
 
     height: float = 1.6
     base_color: Color = field(default_factory=lambda: Color(0.30, 0.24, 0.19, 1))
@@ -17,7 +18,7 @@ class FloorLamp(Group):
     off_shade_color: Color = field(default_factory=lambda: Color(0.56, 0.49, 0.38, 1))
     light_color: Color = field(default_factory=lambda: Color(1.0, 0.84, 0.58, 1))
     # luz de perto não precisa de muita força: a atenuação quase não atua
-    light_intensity: float = 0.3
+    light_intensity: float = 0.22
     on: bool = True
 
     parts: List[Entity] = field(init=False)

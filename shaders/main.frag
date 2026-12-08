@@ -75,7 +75,7 @@ void main() {
         }
         float attenuation = mix(
             1.0,
-            1.0 / (1.0 + 0.12 * distance_to_light + 0.035 * distance_to_light * distance_to_light),
+            1.0 / (1.0 + 0.35 * distance_to_light + 0.18 * distance_to_light * distance_to_light),
             light_falloff[i]
         );
         vec3 reflected_light = reflect(-light_direction, n);
@@ -90,8 +90,13 @@ void main() {
             * light_colors[i] * attenuation * 3.0 * (1.0 - shadow);
     }
     vec3 ambient = base_color * vec3(0.3, 0.26, 0.22);
-    // acima de 0.8 o brilho é comprimido em vez de estourar em branco (várias luminárias somadas)
+    // comprime pelo canal mais forte acima de 0.72: preserva cor e textura sem estourar em branco
     vec3 color = ambient + direct;
-    vec3 knee = 0.8 + 0.2 * (1.0 - exp(-(color - 0.8) * 5.0));
-    FragColor = vec4(mix(color, knee, step(0.8, color)), base.a);
+    float peak = max(color.r, max(color.g, color.b));
+    if (peak > 0.72) {
+        float excess = peak - 0.72;
+        float target = 0.72 + 0.28 * excess / (excess + 0.28);
+        color *= target / peak;
+    }
+    FragColor = vec4(color, base.a);
 }

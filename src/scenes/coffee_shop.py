@@ -162,6 +162,12 @@ class Wall(Block):
         for piece in self.pieces:
             piece.render_shadow(renderer, parent)
 
+    def collect_drawables(self, out, parent=None) -> None:
+        if not self.pieces:
+            super().collect_drawables(out, parent)
+        for piece in self.pieces:
+            piece.collect_drawables(out, parent)
+
     def cut(self, windows: List[Window]) -> None:
         """Refaz os blocos da parede com um furo para cada janela"""
         for piece in self.pieces:
@@ -300,6 +306,7 @@ class CoffeeShopScene(Scene):
                 depth=d,
                 transform=Transform.at(x, y, z),
                 color=color,
+                self_shadow_enabled=False,
                 texture=Texture.load("reboco.png"),
                 uv_tile=1.5,
                 side=glm.vec3(*side),

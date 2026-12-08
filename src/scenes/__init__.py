@@ -45,17 +45,25 @@ class Scene:
             )
 
         def visit(entity: Entity, parent) -> None:
-            world = entity.world_matrix(parent)
-            if getattr(entity, "emits_light", False) and getattr(entity, "on", True):
+            emits = getattr(entity, "emits_light", False) and getattr(entity, "on", True)
+            parts = getattr(entity, "parts", None)
+            world = None
+            if emits:
+                world = entity.world_matrix(parent)
                 offset = entity.light_offset
                 sources.append(
                     (glm.vec3(world * glm.vec4(offset.x, offset.y, offset.z, 1.0)), scaled(entity.light_color, entity.light_intensity), 1.0)
                 )
-            for part in getattr(entity, "parts", ()):
-                visit(part, world)
+            if parts:
+                for part in parts:
+                    if getattr(part, "emits_light", False) or getattr(part, "parts", None):
+                        if world is None:
+                            world = entity.world_matrix(parent)
+                        visit(part, world)
 
         for obj in self.objects:
-            visit(obj, None)
+            if getattr(obj, "emits_light", False) or getattr(obj, "parts", None):
+                visit(obj, None)
         return sources[:MAX_LIGHTS]
 
     def update(self, dt: float) -> None:
@@ -65,8 +73,4 @@ class Scene:
         for obj in self.objects:
             if id(obj) in self.hidden:
                 continue
-            if not getattr(obj, "emissive", False) and getattr(
-                obj, "self_shadow_enabled", True
-            ):
-                renderer.render_self_shadow(obj)
-            obj.render(renderer)
+            renderer.render_entity(obj)

@@ -20,6 +20,14 @@ class RenderMode(Enum):
 class Renderer:
     shadow_size = 512
     shadow_far_plane = 100.0
+    _shadow_directions = (
+        (glm.vec3(1, 0, 0), glm.vec3(0, -1, 0)),
+        (glm.vec3(-1, 0, 0), glm.vec3(0, -1, 0)),
+        (glm.vec3(0, 1, 0), glm.vec3(0, 0, 1)),
+        (glm.vec3(0, -1, 0), glm.vec3(0, 0, -1)),
+        (glm.vec3(0, 0, 1), glm.vec3(0, -1, 0)),
+        (glm.vec3(0, 0, -1), glm.vec3(0, -1, 0)),
+    )
 
     def __init__(self, state: State):
         self.render_mode = RenderMode.NORMAL
@@ -49,6 +57,17 @@ class Renderer:
             self.shader, "light_falloff"
         )
         self.lights: list = []
+        self._lamps: list = []
+        self._shadow_light = -2
+        self._last_color = None
+        self._last_grid = -1
+        self._last_emissive = -1
+        self._last_self_shadow = -1
+        self._last_use_texture = -1
+        self._last_texture = None
+        self._shadow_projection = glm.perspective(
+            glm.radians(90.0), 1.0, 0.1, self.shadow_far_plane
+        )
         self.camera_position_uniform_loc = glGetUniformLocation(
             self.shader, "camera_position"
         )
@@ -108,6 +127,9 @@ class Renderer:
         if glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE:
             raise RuntimeError("self-shadow framebuffer is incomplete")
         glBindFramebuffer(GL_FRAMEBUFFER, 0)
+        glUseProgram(self.shadow_shader)
+        glUniform1f(self.shadow_far_plane_uniform_loc, self.shadow_far_plane)
+        glUseProgram(0)
 
         glPolygonMode(GL_FRONT_AND_BACK, self.render_mode.value)
         glClearColor(*COLORS["WHITE"].to_gpu())
@@ -133,10 +155,17 @@ class Renderer:
         glClear(GL_DEPTH_BUFFER_BIT)
         glClear(GL_COLOR_BUFFER_BIT)
         scene = self.state.scene
+        poly_mode = self.render_mode.value
         self.sidebar.render_sky(
-            self.state.window.width, self.state.window.height, scene.sky_top, scene.sky_color
+            self.state.window.width,
+            self.state.window.height,
+            scene.sky_top,
+            scene.sky_color,
+            poly_mode,
         )
+        glPolygonMode(GL_FRONT_AND_BACK, poly_mode)
         glUseProgram(self.shader)
+        self._reset_draw_state()
         glUniformMatrix4fv(self.view_uniform_loc, 1, GL_FALSE, glm.value_ptr(view))
         glUniformMatrix4fv(self.proj_uniform_loc, 1, GL_FALSE, glm.value_ptr(proj))
         camera_position = glm.vec3(glm.inverse(view) * glm.vec4(0, 0, 0, 1))
@@ -152,6 +181,10 @@ class Renderer:
         glActiveTexture(GL_TEXTURE0)
         glBindTexture(GL_TEXTURE_CUBE_MAP, self.shadow_map)
         self.lights = self.state.scene.light_sources()
+        # a sombra própria vem da lâmpada mais próxima do objeto; sol e lua ficam de fora
+        self._lamps = [i for i, (_, _, falloff) in enumerate(self.lights) if falloff > 0]
+        self._shadow_light = -1
+        glUniform1i(self.shadow_light_uniform_loc, -1)
         glUniform1i(self.light_count_uniform_loc, len(self.lights))
         if self.lights:
             glUniform3fv(
@@ -172,6 +205,9 @@ class Renderer:
         # Renderiza a cena que está carregada atualmente no estado
         # usando o renderizador atual
         self.state.scene.render(self)
+        if self._shadow_light != -1:
+            glUniform1i(self.shadow_light_uniform_loc, -1)
+            self._shadow_light = -1
         for customer in self.state.crowd.customers:
             customer.render(self)
         if self.state.mode is GameMode.BUILD:
@@ -181,41 +217,68 @@ class Renderer:
             self.sidebar.render(
                 self.state.window.width,
                 self.state.window.height,
-                self.render_mode.value,
+                poly_mode,
                 self,
             )
         self.sidebar.render_hud(
             self.state.window.width,
             self.state.window.height,
             self.state.hud_lines(),
+            poly_mode,
         )
 
         glBindVertexArray(0)
 
-    def render_self_shadow(self, entity) -> None:
-        directions = (
-            (glm.vec3(1, 0, 0), glm.vec3(0, -1, 0)),
-            (glm.vec3(-1, 0, 0), glm.vec3(0, -1, 0)),
-            (glm.vec3(0, 1, 0), glm.vec3(0, 0, 1)),
-            (glm.vec3(0, -1, 0), glm.vec3(0, 0, -1)),
-            (glm.vec3(0, 0, 1), glm.vec3(0, -1, 0)),
-            (glm.vec3(0, 0, -1), glm.vec3(0, -1, 0)),
-        )
-        # a sombra própria vem da lâmpada mais próxima do objeto. Sol e lua ficam
-        # de fora: de tão longe o mapa de sombra fica sem resolução e dá acne
-        lamps = [i for i, (_, _, falloff) in enumerate(self.lights) if falloff > 0]
-        if not lamps:
-            glUniform1i(self.shadow_light_uniform_loc, -1)
+    def _reset_draw_state(self) -> None:
+        self._last_color = None
+        self._last_grid = -1
+        self._last_emissive = -1
+        self._last_self_shadow = -1
+        self._last_use_texture = -1
+        self._last_texture = None
+
+    def render_entity(self, entity) -> None:
+        # coleta as matrizes uma vez só por frame para sombra e desenho principal
+        drawables: list = []
+        entity.collect_drawables(drawables)
+        if not drawables:
             return
-        low, high = entity.bounds()
+        ptrs = [glm.value_ptr(model) for _, model in drawables]
+        # malha única convexa não projeta sombra em si mesma
+        if (
+            self._lamps
+            and len(drawables) > 1
+            and not getattr(entity, "emissive", False)
+            and getattr(entity, "self_shadow_enabled", True)
+        ):
+            self._render_shadow_drawables(drawables, ptrs)
+        elif self._shadow_light != -1:
+            glUniform1i(self.shadow_light_uniform_loc, -1)
+            self._shadow_light = -1
+        for (obj, _), ptr in zip(drawables, ptrs):
+            obj._draw(self, ptr)
+
+    def render_self_shadow(self, entity) -> None:
+        drawables: list = []
+        entity.collect_drawables(drawables)
+        if not self._lamps or len(drawables) <= 1:
+            glUniform1i(self.shadow_light_uniform_loc, -1)
+            self._shadow_light = -1
+            return
+        ptrs = [glm.value_ptr(model) for _, model in drawables]
+        self._render_shadow_drawables(drawables, ptrs)
+
+    def _render_shadow_drawables(self, drawables: list, ptrs: list) -> None:
+        low, high = drawables[0][0].bounds_with_model(drawables[0][1])
+        for obj, model in drawables[1:]:
+            b_low, b_high = obj.bounds_with_model(model)
+            low = glm.min(low, b_low)
+            high = glm.max(high, b_high)
         center = (low + high) / 2
         shadow_light = min(
-            lamps, key=lambda i: glm.distance(self.lights[i][0], center)
+            self._lamps, key=lambda i: glm.distance(self.lights[i][0], center)
         )
         light_position = self.lights[shadow_light][0]
-        projection = glm.perspective(
-            glm.radians(90.0), 1.0, 0.1, self.shadow_far_plane
-        )
         glUseProgram(self.shadow_shader)
         glUniform3f(
             self.shadow_light_position_uniform_loc,
@@ -223,19 +286,22 @@ class Renderer:
             light_position.y,
             light_position.z,
         )
-        glUniform1f(self.shadow_far_plane_uniform_loc, self.shadow_far_plane)
         glBindFramebuffer(GL_FRAMEBUFFER, self.shadow_fbo)
-        glDrawBuffer(GL_NONE)
-        glReadBuffer(GL_NONE)
         glViewport(0, 0, self.shadow_size, self.shadow_size)
         glPolygonMode(GL_FRONT_AND_BACK, GL_FILL)
 
         rel_low, rel_high = low - light_position, high - light_position
+        items = [
+            (obj.mesh.vao, obj.mesh.vertex_count, ptr)
+            for (obj, _), ptr in zip(drawables, ptrs)
+        ]
+        projection = self._shadow_projection
+        shadow_model_loc = self.shadow_model_uniform_loc
 
         def nearest_abs(a: float, b: float) -> float:
             return 0.0 if a <= 0.0 <= b else min(abs(a), abs(b))
 
-        for face, (direction, up) in enumerate(directions):
+        for face, (direction, up) in enumerate(self._shadow_directions):
             # só as faces do cubo cuja pirâmide de 90° pode conter a caixa do objeto
             axis = 0 if direction.x else 1 if direction.y else 2
             reach = rel_high[axis] if direction[axis] > 0 else -rel_low[axis]
@@ -255,7 +321,10 @@ class Renderer:
                 self.shadow_matrix_uniform_loc, 1, GL_FALSE, glm.value_ptr(light_space)
             )
             glClear(GL_DEPTH_BUFFER_BIT)
-            entity.render_shadow(self)
+            for vao, count, model_ptr in items:
+                glUniformMatrix4fv(shadow_model_loc, 1, GL_FALSE, model_ptr)
+                glBindVertexArray(vao)
+                glDrawArrays(GL_TRIANGLES, 0, count)
 
         glBindFramebuffer(GL_FRAMEBUFFER, 0)
         glViewport(
@@ -266,9 +335,9 @@ class Renderer:
         )
         glPolygonMode(GL_FRONT_AND_BACK, self.render_mode.value)
         glUseProgram(self.shader)
-        glUniform1i(self.shadow_light_uniform_loc, shadow_light)
-        glActiveTexture(GL_TEXTURE0)
-        glBindTexture(GL_TEXTURE_CUBE_MAP, self.shadow_map)
+        if self._shadow_light != shadow_light:
+            glUniform1i(self.shadow_light_uniform_loc, shadow_light)
+            self._shadow_light = shadow_light
 
     def togle_render_mode(self):
         if self.render_mode is RenderMode.NORMAL:

@@ -77,6 +77,11 @@ class Mesh:
         glDeleteVertexArrays(1, [self.vao])
 
 
+_AXIS_X = glm.vec3(1.0, 0.0, 0.0)
+_AXIS_Y = glm.vec3(0.0, 1.0, 0.0)
+_AXIS_Z = glm.vec3(0.0, 0.0, 1.0)
+
+
 @dataclass
 class Transform:
     position: glm.vec3 = field(default_factory=glm.vec3)
@@ -84,6 +89,12 @@ class Transform:
     # se acumululam facilmente com baixa precição
     rotation: glm.dvec3 = field(default_factory=glm.dvec3)
     scale: glm.vec3 = field(default_factory=lambda: glm.vec3(1.0))
+    _cache_key: Optional[Tuple[float, ...]] = field(
+        default=None, init=False, repr=False, compare=False
+    )
+    _cache_matrix: Optional[glm.mat4x4] = field(
+        default=None, init=False, repr=False, compare=False
+    )
 
     @classmethod
     def at(
@@ -99,16 +110,22 @@ class Transform:
         return cls(position=glm.vec3(x, y, z), rotation=glm.dvec3(rx, ry, rz))
 
     def matrix(self) -> glm.mat4x4:
-        matrix = glm.translate(self.position)
+        p, r, s = self.position, self.rotation, self.scale
+        key = (p.x, p.y, p.z, r.x, r.y, r.z, s.x, s.y, s.z)
+        if self._cache_key == key and self._cache_matrix is not None:
+            return self._cache_matrix
+        matrix = glm.translate(p)
         # a maioria das peças não gira: pular os ângulos zerados poupa muito tempo por frame
-        if self.rotation.z:
-            matrix = glm.rotate(matrix, glm.radians(self.rotation.z), glm.vec3(0.0, 0.0, 1.0))
-        if self.rotation.y:
-            matrix = glm.rotate(matrix, glm.radians(self.rotation.y), glm.vec3(0.0, 1.0, 0.0))
-        if self.rotation.x:
-            matrix = glm.rotate(matrix, glm.radians(self.rotation.x), glm.vec3(1.0, 0.0, 0.0))
-        if self.scale != glm.vec3(1.0):
-            matrix = glm.scale(matrix, self.scale)
+        if r.z:
+            matrix = glm.rotate(matrix, glm.radians(r.z), _AXIS_Z)
+        if r.y:
+            matrix = glm.rotate(matrix, glm.radians(r.y), _AXIS_Y)
+        if r.x:
+            matrix = glm.rotate(matrix, glm.radians(r.x), _AXIS_X)
+        if s.x != 1.0 or s.y != 1.0 or s.z != 1.0:
+            matrix = glm.scale(matrix, s)
+        self._cache_key = key
+        self._cache_matrix = matrix
         return matrix
 
 
@@ -231,6 +248,13 @@ class Entity:
     ) -> None:
         raise NotImplementedError
 
+    def collect_drawables(
+        self,
+        out: List[Tuple["Object", glm.mat4x4]],
+        parent: Optional[glm.mat4x4] = None,
+    ) -> None:
+        raise NotImplementedError
+
 
 @dataclass
 class Object(Entity):
@@ -249,15 +273,28 @@ class Object(Entity):
     def bounds(
         self, parent: Optional[glm.mat4x4] = None
     ) -> Tuple[glm.vec3, glm.vec3]:
-        model = self.world_matrix(parent)
+        return self.bounds_with_model(self.world_matrix(parent))
+
+    def bounds_with_model(self, model: glm.mat4x4) -> Tuple[glm.vec3, glm.vec3]:
         (x0, y0, z0), (x1, y1, z1) = self.mesh.bounds
-        corners = [
-            glm.vec3(model * glm.vec4(x, y, z, 1.0))
-            for x in (x0, x1)
-            for y in (y0, y1)
-            for z in (z0, z1)
-        ]
-        return reduce(glm.min, corners), reduce(glm.max, corners)
+        c0 = glm.vec3(model[0])
+        c1 = glm.vec3(model[1])
+        c2 = glm.vec3(model[2])
+        t = glm.vec3(model[3])
+        a0, b0 = c0 * x0, c0 * x1
+        a1, b1 = c1 * y0, c1 * y1
+        a2, b2 = c2 * z0, c2 * z1
+        return (
+            t + glm.min(a0, b0) + glm.min(a1, b1) + glm.min(a2, b2),
+            t + glm.max(a0, b0) + glm.max(a1, b1) + glm.max(a2, b2),
+        )
+
+    def collect_drawables(
+        self,
+        out: List[Tuple["Object", glm.mat4x4]],
+        parent: Optional[glm.mat4x4] = None,
+    ) -> None:
+        out.append((self, self.world_matrix(parent)))
 
     def apply_texture(self, texture: Texture, tile: Optional[float] = None) -> None:
         """
@@ -267,31 +304,42 @@ class Object(Entity):
         """
         self.texture = texture
 
-    def render(self, renderer, parent: Optional[glm.mat4x4] = None) -> None:
-        model = self.world_matrix(parent)
-
-        glPolygonMode(GL_FRONT_AND_BACK, renderer.render_mode.value)
-        glUniformMatrix4fv(
-            renderer.model_uniform_loc, 1, GL_FALSE, glm.value_ptr(model)
-        )
-        glUniform4f(renderer.color_uniform_loc, *self.color.to_gpu())
-        glUniform1i(
-            renderer.grid_uniform_loc,
-            self.grid_enabled and renderer.grid_visible,
-        )
-        glUniform1i(renderer.emissive_uniform_loc, self.emissive)
-        glUniform1i(
-            renderer.self_shadow_uniform_loc,
-            self.self_shadow_enabled and not self.emissive,
-        )
+    def _draw(self, renderer, model_ptr) -> None:
+        glUniformMatrix4fv(renderer.model_uniform_loc, 1, GL_FALSE, model_ptr)
+        c = self.color
+        color_key = (c.r, c.g, c.b, c.a)
+        if renderer._last_color != color_key:
+            glUniform4f(renderer.color_uniform_loc, c.r, c.g, c.b, c.a)
+            renderer._last_color = color_key
+        grid = 1 if (self.grid_enabled and renderer.grid_visible) else 0
+        if renderer._last_grid != grid:
+            glUniform1i(renderer.grid_uniform_loc, grid)
+            renderer._last_grid = grid
+        emissive = 1 if self.emissive else 0
+        if renderer._last_emissive != emissive:
+            glUniform1i(renderer.emissive_uniform_loc, emissive)
+            renderer._last_emissive = emissive
+        self_shadow = 1 if (self.self_shadow_enabled and not self.emissive) else 0
+        if renderer._last_self_shadow != self_shadow:
+            glUniform1i(renderer.self_shadow_uniform_loc, self_shadow)
+            renderer._last_self_shadow = self_shadow
         glBindVertexArray(self.mesh.vao)
         # toda malha é uma lista de triângulos soltos (3 vértices cada)
         if self.texture is not None:
-            self.texture.bind(1)
-            glUniform1i(renderer.use_texture_uniform_loc, 1)
-        else:
+            if renderer._last_texture is not self.texture:
+                self.texture.bind(1)
+                renderer._last_texture = self.texture
+            if renderer._last_use_texture != 1:
+                glUniform1i(renderer.use_texture_uniform_loc, 1)
+                renderer._last_use_texture = 1
+        elif renderer._last_use_texture != 0:
             glUniform1i(renderer.use_texture_uniform_loc, 0)
+            renderer._last_use_texture = 0
         glDrawArrays(GL_TRIANGLES, 0, self.mesh.vertex_count)
+
+    def render(self, renderer, parent: Optional[glm.mat4x4] = None) -> None:
+        model = self.world_matrix(parent)
+        self._draw(renderer, glm.value_ptr(model))
 
     def render_shadow(
         self, renderer, parent: Optional[glm.mat4x4] = None
@@ -335,6 +383,15 @@ class Group(Entity):
         model = self.world_matrix(parent)
         for part in self.parts:
             part.render_shadow(renderer, model)
+
+    def collect_drawables(
+        self,
+        out: List[Tuple[Object, glm.mat4x4]],
+        parent: Optional[glm.mat4x4] = None,
+    ) -> None:
+        model = self.world_matrix(parent)
+        for part in self.parts:
+            part.collect_drawables(out, model)
 
 
 def texturize(
