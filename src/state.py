@@ -35,6 +35,7 @@ from src.grid import Grid
 from src.objects import COLORS, Color, Entity, Group, Transform
 from src.objects.components import Block
 from src.objects.cursor import CURSOR_GRID_STEP, Cursor
+from src.objects.door import Door
 from src.scenes import Scene
 from src.scenes.coffee_shop import ROOM_SIZE, WALL_HEIGHT, CoffeeShopScene, Wall
 from src.sidebar import Sidebar
@@ -232,7 +233,10 @@ class State:
         half = ROOM_SIZE / 2
         axis = 0 if side.z else 2
         shift = glm.vec3()
-        shift.y = -low.y if low.y < 0 else min(WALL_HEIGHT - high.y, 0)
+        if isinstance(obj, Door):
+            shift.y = -low.y  # sempre apoiada no chão
+        else:
+            shift.y = -low.y if low.y < 0 else min(WALL_HEIGHT - high.y, 0)
         shift[axis] = -half - low[axis] if low[axis] < -half else min(half - high[axis], 0)
         obj.move_by(shift.x, shift.y, shift.z)
 
@@ -545,7 +549,13 @@ class State:
 
     @handle_event.register
     def _(self, event: ChangeModeRequest) -> None:
+        if self.mode is GameMode.BUILD:
+            problem = self.layout_grid().check(self.scene.objects)
+            if problem:
+                self.show_message(problem)
+                return
         self.mode = self.mode.next()
+        self.message = ""
         self.grid_dirty = True
         print(f"change mode to: {self.mode}")
         # sai da edição: solta o que estava no arrasto e limpa a seleção
