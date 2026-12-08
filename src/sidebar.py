@@ -87,30 +87,6 @@ FONT = {
     "X": ("101", "101", "010", "101", "101"),
     "Y": ("101", "101", "010", "010", "010"),
     "Z": ("111", "001", "010", "100", "111"),
-    "0": ("111", "101", "101", "101", "111"),
-    "1": ("010", "110", "010", "010", "111"),
-    "2": ("111", "001", "111", "100", "111"),
-    "3": ("111", "001", "111", "001", "111"),
-    "4": ("101", "101", "111", "001", "001"),
-    "5": ("111", "100", "111", "001", "111"),
-    "6": ("111", "100", "111", "101", "111"),
-    "7": ("111", "001", "010", "010", "010"),
-    "8": ("111", "101", "111", "101", "111"),
-    "9": ("111", "101", "111", "001", "111"),
-    ":": ("000", "010", "000", "010", "000"),
-    "-": ("000", "000", "111", "000", "000"),
-    "+": ("000", "010", "111", "010", "000"),
-    "=": ("000", "111", "000", "111", "000"),
-    "/": ("001", "001", "010", "100", "100"),
-    ".": ("000", "000", "000", "000", "010"),
-    ",": ("000", "000", "000", "010", "100"),
-    "(": ("010", "100", "100", "100", "010"),
-    ")": ("010", "001", "001", "001", "010"),
-    "[": ("110", "100", "100", "100", "110"),
-    "]": ("011", "001", "001", "001", "011"),
-    "%": ("101", "001", "010", "100", "101"),
-    "!": ("010", "010", "010", "000", "010"),
-    "?": ("111", "001", "011", "000", "010"),
 }
 
 Rgb = Tuple[float, float, float]
@@ -376,13 +352,7 @@ class Sidebar:
         scale_x = window.framebuffer_width / max(width, 1)
         scale_y = window.framebuffer_height / max(height, 1)
 
-        prev_viewport = glGetIntegerv(GL_VIEWPORT)
-        prev_scissor = glGetIntegerv(GL_SCISSOR_BOX)
-        prev_scissor_test = bool(glIsEnabled(GL_SCISSOR_TEST))
-        prev_depth_test = bool(glIsEnabled(GL_DEPTH_TEST))
-        prev_program = int(glGetIntegerv(GL_CURRENT_PROGRAM))
-        prev_grid = renderer.grid_visible
-
+        grid_visible = renderer.grid_visible
         glUseProgram(renderer.shader)
         glEnable(GL_DEPTH_TEST)
         glEnable(GL_SCISSOR_TEST)
@@ -439,32 +409,14 @@ class Sidebar:
             parent = glm.translate(parent, -center)
             entity.render(renderer, parent)
 
-        renderer.grid_visible = prev_grid
-        if not prev_scissor_test:
-            glDisable(GL_SCISSOR_TEST)
-        glScissor(
-            int(prev_scissor[0]),
-            int(prev_scissor[1]),
-            int(prev_scissor[2]),
-            int(prev_scissor[3]),
-        )
-        glViewport(
-            int(prev_viewport[0]),
-            int(prev_viewport[1]),
-            int(prev_viewport[2]),
-            int(prev_viewport[3]),
-        )
-        if prev_depth_test:
-            glEnable(GL_DEPTH_TEST)
-        else:
-            glDisable(GL_DEPTH_TEST)
-        glUseProgram(prev_program)
+        renderer.grid_visible = grid_visible
+        glDisable(GL_SCISSOR_TEST)
+        glViewport(0, 0, window.framebuffer_width, window.framebuffer_height)
 
     def _draw_2d(self, vertices: List[float], width: int, height: int) -> None:
         if not vertices:
             return
         data = np.asarray(vertices, dtype=np.float32)
-        depth_enabled = bool(glIsEnabled(GL_DEPTH_TEST))
         prev_poly = int(np.atleast_1d(glGetIntegerv(GL_POLYGON_MODE))[0])
         glDisable(GL_DEPTH_TEST)
         glPolygonMode(GL_FRONT_AND_BACK, GL_FILL)
@@ -476,8 +428,7 @@ class Sidebar:
         glDrawArrays(GL_TRIANGLES, 0, len(data) // 5)
         glBindVertexArray(0)
         glPolygonMode(GL_FRONT_AND_BACK, prev_poly)
-        if depth_enabled:
-            glEnable(GL_DEPTH_TEST)
+        glEnable(GL_DEPTH_TEST)
 
     def render(
         self, width: int, height: int, polygon_mode: int, renderer=None
