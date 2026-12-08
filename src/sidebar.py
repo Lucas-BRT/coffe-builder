@@ -92,6 +92,18 @@ FONT = {
 Rgb = Tuple[float, float, float]
 PreviewEntry = Tuple[Entity, glm.vec3, float, float]
 
+PANEL_BG: Rgb = (0.30, 0.21, 0.15)
+BORDER_COLOR: Rgb = (0.50, 0.37, 0.27)
+ROW_BG: Rgb = (0.40, 0.29, 0.21)
+ROW_SELECTED_BG: Rgb = (0.52, 0.38, 0.28)
+ICON_BG: Rgb = (0.24, 0.17, 0.12)
+ICON_SELECTED_BG: Rgb = (0.33, 0.23, 0.16)
+TAB_BG: Rgb = (0.38, 0.27, 0.19)
+TAB_ACTIVE_BG: Rgb = (0.93, 0.87, 0.76)
+TEXT_CREAM: Rgb = (0.96, 0.92, 0.84)
+TEXT_MUTED: Rgb = (0.80, 0.72, 0.60)
+TEXT_DARK: Rgb = (0.24, 0.16, 0.11)
+
 
 def _rect(
     vertices: List[float], x: float, y: float, w: float, h: float, color: Rgb
@@ -152,31 +164,31 @@ class Sidebar:
 
     def __init__(self) -> None:
         self.items = [
-            SidebarItem("CHAIR", Chair, COLORS["LIGHT_BROWN"], "MOBILIA"),
-            SidebarItem("CAFE CHAIR", CafeChair, COLORS["LIGHT_BROWN"], "MOBILIA"),
-            SidebarItem("STOOL", Stool, COLORS["LIGHT_BROWN"], "MOBILIA"),
-            SidebarItem("ARMCHAIR", Armchair, COLORS["ORANGE"], "MOBILIA"),
+            SidebarItem("CADEIRA", Chair, COLORS["LIGHT_BROWN"], "MOBILIA"),
+            SidebarItem("CADEIRA CAFE", CafeChair, COLORS["LIGHT_BROWN"], "MOBILIA"),
+            SidebarItem("BANQUETA", Stool, COLORS["LIGHT_BROWN"], "MOBILIA"),
+            SidebarItem("POLTRONA", Armchair, COLORS["ORANGE"], "MOBILIA"),
             SidebarItem("SOFA", Sofa, COLORS["ORANGE"], "MOBILIA"),
-            SidebarItem("BOOKSHELF", Bookshelf, COLORS["BROWN"], "MOBILIA"),
-            SidebarItem("TABLE", Table, COLORS["BROWN"], "MOBILIA"),
-            SidebarItem("ROUND TBL", RoundTable, COLORS["BROWN"], "MOBILIA"),
-            SidebarItem("COFFEE TBL", CoffeeTable, COLORS["BROWN"], "MOBILIA"),
-            SidebarItem("COUNTER", Counter, COLORS["RED"], "MOBILIA"),
-            SidebarItem("L COUNTER", LCounter, COLORS["RED"], "MOBILIA"),
+            SidebarItem("ESTANTE", Bookshelf, COLORS["BROWN"], "MOBILIA"),
+            SidebarItem("MESA", Table, COLORS["BROWN"], "MOBILIA"),
+            SidebarItem("MESA REDONDA", RoundTable, COLORS["BROWN"], "MOBILIA"),
+            SidebarItem("MESA CENTRO", CoffeeTable, COLORS["BROWN"], "MOBILIA"),
+            SidebarItem("BALCAO", Counter, COLORS["RED"], "MOBILIA"),
+            SidebarItem("BALCAO L", LCounter, COLORS["RED"], "MOBILIA"),
             SidebarItem("ESPRESSO", CoffeeMachine, COLORS["DARK_GRAY"], "EQUIPAMENTOS"),
-            SidebarItem("GRINDER", Grinder, COLORS["DARK_GRAY"], "EQUIPAMENTOS"),
-            SidebarItem("DISP FRIDGE", DisplayFridge, COLORS["CYAN"], "EQUIPAMENTOS"),
-            SidebarItem("FRIDGE", Fridge, COLORS["LIGHT_GRAY"], "EQUIPAMENTOS"),
-            SidebarItem("LAMP", FloorLamp, COLORS["YELLOW"], "ILUMINACAO"),
-            SidebarItem("PENDANT", PendantLamp, COLORS["YELLOW"], "ILUMINACAO"),
-            SidebarItem("WALL LAMP", WallLamp, COLORS["YELLOW"], "ILUMINACAO"),
-            SidebarItem("MENU", Menu, COLORS["GREEN"], "DECORACAO"),
-            SidebarItem("PLANT", Plant, COLORS["GREEN"], "DECORACAO"),
-            SidebarItem("PAINTING", Painting, COLORS["ORANGE"], "DECORACAO"),
-            SidebarItem("CLOCK", WallClock, COLORS["CREAM"], "DECORACAO"),
-            SidebarItem("CUP", Cup, COLORS["LIGHT_GRAY"], "MESA"),
-            SidebarItem("NAPKINS", NapkinHolder, COLORS["WHITE"], "MESA"),
-            SidebarItem("CRUET", Cruet, COLORS["YELLOW"], "MESA"),
+            SidebarItem("MOEDOR", Grinder, COLORS["DARK_GRAY"], "EQUIPAMENTOS"),
+            SidebarItem("VITRINE", DisplayFridge, COLORS["CYAN"], "EQUIPAMENTOS"),
+            SidebarItem("GELADEIRA", Fridge, COLORS["LIGHT_GRAY"], "EQUIPAMENTOS"),
+            SidebarItem("LUMINARIA", FloorLamp, COLORS["YELLOW"], "ILUMINACAO"),
+            SidebarItem("PENDENTE", PendantLamp, COLORS["YELLOW"], "ILUMINACAO"),
+            SidebarItem("ARANDELA", WallLamp, COLORS["YELLOW"], "ILUMINACAO"),
+            SidebarItem("CARDAPIO", Menu, COLORS["GREEN"], "DECORACAO"),
+            SidebarItem("PLANTA", Plant, COLORS["GREEN"], "DECORACAO"),
+            SidebarItem("QUADRO", Painting, COLORS["ORANGE"], "DECORACAO"),
+            SidebarItem("RELOGIO", WallClock, COLORS["CREAM"], "DECORACAO"),
+            SidebarItem("XICARA", Cup, COLORS["LIGHT_GRAY"], "MESA"),
+            SidebarItem("GUARDANAPOS", NapkinHolder, COLORS["WHITE"], "MESA"),
+            SidebarItem("GALHETEIRO", Cruet, COLORS["YELLOW"], "MESA"),
             SidebarItem(
                 "PAPEL PAREDE",
                 None,
@@ -233,8 +245,8 @@ class Sidebar:
                 "REVESTIMENTOS",
                 ("reboco.png", Color(0.86, 0.42, 0.34, 1)),
             ),
-            SidebarItem("DOOR", Door, COLORS["BROWN"], "ESTRUTURA"),
-            SidebarItem("BLOCK", Block.cube, COLORS["BLUE"], "ESTRUTURA"),
+            SidebarItem("PORTA", Door, COLORS["BROWN"], "ESTRUTURA"),
+            SidebarItem("BLOCO", Block.cube, COLORS["BLUE"], "ESTRUTURA"),
         ]
         self.active_tab: str = CATEGORIES[0]
         self.scroll = 0.0
@@ -358,6 +370,11 @@ class Sidebar:
         glEnable(GL_SCISSOR_TEST)
         renderer.grid_visible = False
         glUniform1i(renderer.shadow_light_uniform_loc, -1)
+        # luz fixa para os ícones não escurecerem junto com a cena à noite
+        glUniform1i(renderer.light_count_uniform_loc, 1)
+        glUniform3f(renderer.light_positions_uniform_loc, 6.0, 10.0, 8.0)
+        glUniform3f(renderer.light_colors_uniform_loc, 0.75, 0.72, 0.67)
+        glUniform1f(renderer.light_falloff_uniform_loc, 0.0)
 
         angle = 0.55 + float(glfw.get_time()) * 0.9
         elev = math.radians(24.0)
@@ -430,15 +447,30 @@ class Sidebar:
         glPolygonMode(GL_FRONT_AND_BACK, prev_poly)
         glEnable(GL_DEPTH_TEST)
 
+    def render_sky(self, width: int, height: int, top: Color, bottom: Color) -> None:
+        if width <= 0 or height <= 0:
+            return
+        w, h = float(width), float(height)
+        tr, tg, tb = top.r, top.g, top.b
+        br, bg, bb = bottom.r, bottom.g, bottom.b
+        vertices = [
+            0.0, 0.0, tr, tg, tb,
+            w, 0.0, tr, tg, tb,
+            w, h, br, bg, bb,
+            0.0, 0.0, tr, tg, tb,
+            w, h, br, bg, bb,
+            0.0, h, br, bg, bb,
+        ]
+        self._draw_2d(vertices, width, height)
+
     def render(
         self, width: int, height: int, polygon_mode: int, renderer=None
     ) -> None:
         self._last_height = height
         bg_vertices: List[float] = []
-        panel = (0.09, 0.10, 0.12)
 
-        _rect(bg_vertices, 0, 0, self.width, height, panel)
-        _rect(bg_vertices, self.width - 1, 0, 1, height, (0.24, 0.26, 0.29))
+        _rect(bg_vertices, 0, 0, self.width, height, PANEL_BG)
+        _rect(bg_vertices, self.width - 1, 0, 1, height, BORDER_COLOR)
         visible_rows: List[Tuple[SidebarItem, float]] = []
         for index, item in enumerate(self._active_items()):
             top = self.row_top + index * (self.row_height + self.row_gap) - self.scroll
@@ -452,7 +484,7 @@ class Sidebar:
                 top,
                 self.width - 20,
                 self.row_height,
-                (0.20, 0.22, 0.25) if selected else (0.13, 0.15, 0.17),
+                ROW_SELECTED_BG if selected else ROW_BG,
             )
             icon_y = top + (self.row_height - self.icon_size) / 2
             if renderer is None:
@@ -471,12 +503,12 @@ class Sidebar:
                     icon_y,
                     self.icon_size,
                     self.icon_size,
-                    (0.15, 0.17, 0.20) if selected else (0.10, 0.11, 0.13),
+                    ICON_SELECTED_BG if selected else ICON_BG,
                 )
             label_x = 64
             label_scale = 2 if _text_width(item.name, 2) <= self.width - 12 - label_x else 1
             label_y = top + (self.row_height - 5 * label_scale) / 2
-            _text(bg_vertices, item.name, label_x, label_y, label_scale, (0.91, 0.92, 0.94))
+            _text(bg_vertices, item.name, label_x, label_y, label_scale, TEXT_CREAM)
 
         self._draw_2d(bg_vertices, width, height)
         if renderer is not None:
@@ -484,8 +516,8 @@ class Sidebar:
 
         # cabeçalho e rodapé por cima do 2D e dos modelos 3D
         overlay_vertices: List[float] = []
-        _rect(overlay_vertices, 0, 0, self.width - 1, self.row_top, panel)
-        _rect(overlay_vertices, 0, height - self.footer, self.width - 1, self.footer, panel)
+        _rect(overlay_vertices, 0, 0, self.width - 1, self.row_top, PANEL_BG)
+        _rect(overlay_vertices, 0, height - self.footer, self.width - 1, self.footer, PANEL_BG)
         for category, bx, by, bw, bh in self._tab_rects():
             active = category == self.active_tab
             _rect(
@@ -494,7 +526,7 @@ class Sidebar:
                 by,
                 bw,
                 bh,
-                (0.26, 0.30, 0.36) if active else (0.14, 0.16, 0.19),
+                TAB_ACTIVE_BG if active else TAB_BG,
             )
             tx = bx + (bw - _text_width(category, 2)) // 2
             _text(
@@ -503,9 +535,12 @@ class Sidebar:
                 tx,
                 by + (bh - 10) // 2,
                 2,
-                (0.95, 0.96, 0.98) if active else (0.60, 0.64, 0.69),
+                TEXT_DARK if active else TEXT_MUTED,
             )
-        _text(overlay_vertices, "DRAG TO WORLD", 18, height - 28, 2, (0.57, 0.61, 0.65))
+        footer_text = "ARRASTE PARA A SALA"
+        footer_scale = 2 if _text_width(footer_text, 2) <= self.width - 12 else 1
+        footer_x = (self.width - _text_width(footer_text, footer_scale)) // 2
+        _text(overlay_vertices, footer_text, footer_x, height - 28, footer_scale, TEXT_MUTED)
 
         self._draw_2d(overlay_vertices, width, height)
         glPolygonMode(GL_FRONT_AND_BACK, polygon_mode)
@@ -527,8 +562,8 @@ class Sidebar:
         box_y = margin
 
         vertices: List[float] = []
-        _rect(vertices, box_x - 1, box_y - 1, box_w + 2, box_h + 2, (0.24, 0.26, 0.29))
-        _rect(vertices, box_x, box_y, box_w, box_h, (0.09, 0.10, 0.12))
+        _rect(vertices, box_x - 1, box_y - 1, box_w + 2, box_h + 2, BORDER_COLOR)
+        _rect(vertices, box_x, box_y, box_w, box_h, PANEL_BG)
         for i, line in enumerate(lines):
             _text(
                 vertices,
@@ -536,7 +571,7 @@ class Sidebar:
                 box_x + pad,
                 box_y + pad + i * (line_h + gap),
                 scale,
-                (0.91, 0.92, 0.94),
+                TEXT_CREAM,
             )
         self._draw_2d(vertices, width, height)
 
