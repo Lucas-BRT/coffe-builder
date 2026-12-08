@@ -13,6 +13,7 @@ from pyglm import glm
 
 from src.objects import COLORS, Color, Entity
 from src.objects.armchair import Armchair
+from src.objects.bookshelf import Bookshelf
 from src.objects.cafe_chair import CafeChair
 from src.objects.chair import Chair
 from src.objects.coffee_machine import CoffeeMachine
@@ -20,10 +21,15 @@ from src.objects.coffee_table import CoffeeTable
 from src.objects.components import Block
 from src.objects.counter import Counter
 from src.objects.cup import Cup
+from src.objects.display_fridge import DisplayFridge
 from src.objects.floor_lamp import FloorLamp
+from src.objects.fridge import Fridge
+from src.objects.grinder import Grinder
 from src.objects.L_counter import LCounter
 from src.objects.menu import Menu
 from src.objects.round_table import RoundTable
+from src.objects.sofa import Sofa
+from src.objects.stool import Stool
 from src.objects.table import Table
 from src.texture import Texture
 
@@ -164,13 +170,19 @@ class Sidebar:
         self.items = [
             SidebarItem("CHAIR", Chair, COLORS["LIGHT_BROWN"], "MOBILIA"),
             SidebarItem("CAFE CHAIR", CafeChair, COLORS["LIGHT_BROWN"], "MOBILIA"),
+            SidebarItem("STOOL", Stool, COLORS["LIGHT_BROWN"], "MOBILIA"),
             SidebarItem("ARMCHAIR", Armchair, COLORS["ORANGE"], "MOBILIA"),
+            SidebarItem("SOFA", Sofa, COLORS["ORANGE"], "MOBILIA"),
+            SidebarItem("BOOKSHELF", Bookshelf, COLORS["BROWN"], "MOBILIA"),
             SidebarItem("TABLE", Table, COLORS["BROWN"], "MOBILIA"),
             SidebarItem("ROUND TBL", RoundTable, COLORS["BROWN"], "MOBILIA"),
             SidebarItem("COFFEE TBL", CoffeeTable, COLORS["BROWN"], "MOBILIA"),
             SidebarItem("COUNTER", Counter, COLORS["RED"], "MOBILIA"),
             SidebarItem("L COUNTER", LCounter, COLORS["RED"], "MOBILIA"),
             SidebarItem("ESPRESSO", CoffeeMachine, COLORS["DARK_GRAY"], "EQUIPAMENTOS"),
+            SidebarItem("GRINDER", Grinder, COLORS["DARK_GRAY"], "EQUIPAMENTOS"),
+            SidebarItem("DISP FRIDGE", DisplayFridge, COLORS["CYAN"], "EQUIPAMENTOS"),
+            SidebarItem("FRIDGE", Fridge, COLORS["LIGHT_GRAY"], "EQUIPAMENTOS"),
             SidebarItem("LAMP", FloorLamp, COLORS["YELLOW"], "ILUMINACAO"),
             SidebarItem("MENU", Menu, COLORS["GREEN"], "DECORACAO"),
             SidebarItem("CUP", Cup, COLORS["LIGHT_GRAY"], "MESA"),
