@@ -34,7 +34,7 @@ O modo ativo aparece sempre no HUD do canto superior direito. A tecla `C` cicla 
 
 A tecla `C` sempre troca de modo. Em `CONSTRUCAO`, o HUD mostra o checklist `PARA ABRIR A CAFETERIA` (**porta**, **balcão**, **assento** — `CADEIRA`, `CADEIRA CAFE` ou `BANQUETA` —, **caminho até o balcão** e **caminho até um assento**) ou `CAFETERIA PRONTA` quando tudo está ok. Clientes só entram com a cafeteria pronta; fora da construção, o HUD mostra `CAFETERIA FECHADA` se faltar algo.
 
-A cafeteria fica sobre uma ilha de grama com calçada ao redor, sob céu em degradê e luz dourada no fim da tarde. Nos modos `SIMULACAO` e `VISUALIZACAO`, um dia completo dura **600 segundos** (e `P` pausa ou retoma a hora, mostrando `HORA PAUSADA` no HUD): as luminárias acendem sozinhas ao cair da noite e apagam ao amanhecer, enquanto os clientes — com modelo de pessoa (pernas, braços e cabelo) — entram pela porta, fazem o pedido no balcão, buscam um assento livre usando busca de caminho **A\*** na grade, sentam de verdade para tomar café e depois vão embora. Na câmera isométrica, o teto e as paredes da frente (junto com o que está pendurado nelas) ficam ocultos para não tapar a visão interna e trocam automaticamente quando você gira a câmera.
+O jogo abre com uma cafeteria de 10x10 m já montada, usando quase todo o catálogo. Em volta tem calçada, uma rua e casas e lojas vizinhas, cujas janelas acendem à noite, e a grama vai até o horizonte, sob céu em degradê e luz dourada no fim da tarde. Na isométrica, os prédios do lado da câmera somem junto com as paredes da frente. Nos modos `SIMULACAO` e `VISUALIZACAO`, um dia completo dura **600 segundos** (e `P` pausa ou retoma a hora, mostrando `HORA PAUSADA` no HUD): as luminárias acendem sozinhas ao cair da noite e apagam ao amanhecer, enquanto os clientes — com modelo de pessoa (pernas, braços e cabelo) — entram pela porta, fazem o pedido no balcão, buscam um assento livre usando busca de caminho **A\*** na grade, sentam de verdade para tomar café e depois vão embora. Na câmera isométrica, o teto e as paredes da frente (junto com o que está pendurado nelas) ficam ocultos para não tapar a visão interna e trocam automaticamente quando você gira a câmera.
 
 ## Controles
 
@@ -79,7 +79,7 @@ Em tons de madeira e creme, com nomes em português, cada aba mostra os modelos 
 - **`DECORACAO`**: `CARDAPIO` (quadro de cardápio, parede), `PLANTA` (vaso de planta, chão), `QUADRO` (quadro decorativo, parede) e `RELOGIO` (relógio, parede).
 - **`MESA`**: `XICARA` (xícara com pires), `GUARDANAPOS` (porta-guardanapos) e `GALHETEIRO` (galheteiro) — itens apoiados sobre mesas e balcões.
 - **`REVESTIMENTOS`**: `PAPEL PAREDE`, `AZULEJO`, `PORCELANATO`, `MADEIRA`, `MADEIRA CLARA` e as tintas `TINTA CREME`, `TINTA VERDE` e `TINTA CORAL` (aplicadas sobre o relevo do reboco).
-- **`ESTRUTURA`**: `PORTA` (porta, encaixada na parede ao nível do chão, por onde os clientes entram e saem), `JANELA` (objeto de parede com peitoril a 0,9 m que abre um furo de verdade na parede; a cena inicial já traz 2 janelas) e `BLOCO` (bloco básico).
+- **`ESTRUTURA`**: `PORTA` (porta, encaixada na parede ao nível do chão, por onde os clientes entram e saem), `JANELA` (objeto de parede com peitoril a 0,9 m que abre um furo de verdade na parede; a cena inicial já traz algumas) e `BLOCO` (bloco básico).
 
 ## Tutorial
 
