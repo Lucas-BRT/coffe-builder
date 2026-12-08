@@ -139,7 +139,7 @@ class State:
         Com nested=False só os objetos soltos na cena: cada Group conta como um item.
         """
         for entity in self.scene.objects if entities is None else entities:
-            if entity is skip:
+            if entity is skip or id(entity) in self.scene.hidden:
                 continue
             yield entity, parent, matrix
             if nested and isinstance(entity, Group):
@@ -273,6 +273,13 @@ class State:
 
     def update(self, dt: float = 0.0) -> None:
         self.isometric_camera.update_rotation(dt)
+        update_visibility = getattr(self.scene, "update_visibility", None)
+        if update_visibility is not None:
+            direction = None
+            if self.mode is not GameMode.SIMULATION:
+                inverse = glm.inverse(self.isometric_camera.view_matrix())
+                direction = glm.vec3(inverse * glm.vec4(0, 0, -1, 0))
+            update_visibility(direction)
         if self.mode is GameMode.BUILD:
             x, y = glfw.get_cursor_pos(self.window.inner)
             self.update_cursor(x, y)

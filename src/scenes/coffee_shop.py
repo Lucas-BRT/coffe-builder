@@ -1,6 +1,9 @@
 from __future__ import annotations
 
-from typing import List
+from dataclasses import dataclass, field
+from typing import List, Optional
+
+from pyglm import glm
 
 from src.objects import COLORS, Color, Entity, Group, Transform
 from src.objects.armchair import Armchair
@@ -24,6 +27,7 @@ FLOOR_THICKNESS = 0.05
 FLOOR_COLOR = Color(0.85, 0.55, 0.28, 1)  # madeira cor de mel
 BACK_WALL_COLOR = Color(0.1, 0.6, 0.58, 1)  # verde-azulado
 SIDE_WALL_COLOR = Color(0.96, 0.72, 0.2, 1)  # mostarda
+CEILING_COLOR = Color(0.95, 0.92, 0.86, 1)
 LIGHT_COLOR = Color(1.0, 0.86, 0.62, 1)
 
 # astro que ilumina a sala de longe: sol de dia, lua (mais fraca e azulada) de noite
@@ -70,6 +74,12 @@ def dining_set(x: float, z: float, seat_color: Color) -> Group:
     return Group(parts=[table, *chairs], transform=Transform.at(x, 0, z))
 
 
+@dataclass
+class Wall(Block):
+    # normal apontando para dentro da sala
+    side: glm.vec3 = field(default_factory=glm.vec3)
+
+
 class CoffeeShopScene(Scene):
     def __init__(self) -> None:
         super().__init__()
@@ -102,28 +112,33 @@ class CoffeeShopScene(Scene):
             )
         )
 
-        self.objects += [
-            Block(
-                width=ROOM_SIZE + WALL_THICKNESS,
-                height=WALL_HEIGHT,
-                depth=WALL_THICKNESS,
-                transform=Transform.at(
-                    -WALL_THICKNESS / 2, WALL_HEIGHT / 2, -half - WALL_THICKNESS / 2
-                ),
-                color=BACK_WALL_COLOR,
+        outer = ROOM_SIZE + 2 * WALL_THICKNESS
+        reach = half + WALL_THICKNESS / 2
+        mid = WALL_HEIGHT / 2
+
+        def wall(w, h, d, x, y, z, side, color) -> Wall:
+            return Wall(
+                width=w,
+                height=h,
+                depth=d,
+                transform=Transform.at(x, y, z),
+                color=color,
                 texture=Texture.load("reboco.png"),
                 uv_tile=1.5,
-            ),
-            Block(
-                width=WALL_THICKNESS,
-                height=WALL_HEIGHT,
-                depth=ROOM_SIZE,
-                transform=Transform.at(-half - WALL_THICKNESS / 2, WALL_HEIGHT / 2, 0),
-                color=SIDE_WALL_COLOR,
-                texture=Texture.load("reboco.png"),
-                uv_tile=1.5,
-            ),
+                side=glm.vec3(*side),
+            )
+
+        t = WALL_THICKNESS
+        self.walls = [
+            wall(outer, WALL_HEIGHT, t, 0, mid, -reach, (0, 0, 1), BACK_WALL_COLOR),
+            wall(outer, WALL_HEIGHT, t, 0, mid, reach, (0, 0, -1), BACK_WALL_COLOR),
+            wall(t, WALL_HEIGHT, ROOM_SIZE, -reach, mid, 0, (1, 0, 0), SIDE_WALL_COLOR),
+            wall(t, WALL_HEIGHT, ROOM_SIZE, reach, mid, 0, (-1, 0, 0), SIDE_WALL_COLOR),
         ]
+        self.ceiling = wall(
+            outer, t, outer, 0, WALL_HEIGHT + t / 2, 0, (0, -1, 0), CEILING_COLOR
+        )
+        self.objects += [*self.walls, self.ceiling]
 
         # luz, chão e paredes ficam fixos
         for structure in self.objects:
@@ -147,6 +162,26 @@ class CoffeeShopScene(Scene):
         self.objects.append(CoffeeTable(transform=Transform.at(1.5, 0, 1.9)))
         self.objects.append(Armchair(transform=Transform.at(0.7, 0, 1.9, ry=90)))
         self.objects.append(Armchair(transform=Transform.at(2.3, 0, 1.9, ry=-90)))
+
+    def update_visibility(self, direction: Optional[glm.vec3]) -> None:
+        """
+        Esconde o teto e as paredes que ficam entre a câmera e a sala (normal
+        na mesma direção do olhar), junto com o que está preso nelas.
+        Sem direção (primeira pessoa) tudo aparece
+        """
+        self.hidden.clear()
+        if direction is None:
+            return
+        hidden = [w for w in [*self.walls, self.ceiling] if glm.dot(w.side, direction) > 0]
+        self.hidden.update(id(w) for w in hidden)
+        for obj in self.objects:
+            if getattr(obj, "mount", "floor") != "wall":
+                continue
+            # a parede mais próxima do objeto é a que ele está encostado
+            p = obj.transform.position
+            nearest = min(self.walls, key=lambda w: glm.dot(w.side, p) + ROOM_SIZE / 2)
+            if id(nearest) in self.hidden:
+                self.hidden.add(id(obj))
 
     def toggle_night(self) -> None:
         """Troca o sol pela lua e vice-versa"""

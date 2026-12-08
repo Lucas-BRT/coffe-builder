@@ -1,5 +1,5 @@
 from dataclasses import dataclass, field
-from typing import List, Tuple
+from typing import List, Set, Tuple
 
 from pyglm import glm
 
@@ -20,6 +20,8 @@ class Scene:
     # força do astro (sol/lua); como ele não perde força com a distância, é bem menor
     # que a de uma lâmpada próxima
     sky_intensity: float = 0.35
+    # id() dos objetos escondidos (paredes e teto na câmera isométrica)
+    hidden: Set[int] = field(default_factory=set)
 
     def light_sources(self) -> List[Tuple[glm.vec3, Color, float]]:
         """
@@ -49,6 +51,8 @@ class Scene:
 
     def render(self, renderer) -> None:
         for obj in self.objects:
+            if id(obj) in self.hidden:
+                continue
             if not getattr(obj, "emissive", False) and getattr(
                 obj, "self_shadow_enabled", True
             ):
